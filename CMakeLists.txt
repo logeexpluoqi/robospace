@@ -17,6 +17,8 @@ message(STATUS "Project name: ${PROJECT_NAME}")
 
 option(CMAKE_EXPERIMENTAL_COMPILE_CACHE "Enable compile cache" ON)
 
+add_definitions(-DQCLI_SHOW_TITLE)
+
 file(GLOB SRC
     ${CMAKE_SOURCE_DIR}/*.cpp
     ${CMAKE_SOURCE_DIR}/*.h
