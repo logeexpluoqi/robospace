@@ -40,5 +40,5 @@ public:
     }
 };
 
-#define EXPORT_CMD(name, cb, help) \
+#define CMD_EXPORT(name, cb, help) \
     static Commands __cmd_##cb(name, cb, help)
