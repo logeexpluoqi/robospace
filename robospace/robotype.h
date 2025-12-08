@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-12-04 23:31:36
- * Last Modified: 2025-12-05 00:36:25
+ * Last Modified: 2025-12-08 23:41:39
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -17,6 +17,12 @@ namespace robospace {
     
     template <typename FP = double>
     using CPt = Vector<FP, 6>; // <x, y, z, rx, ry, rz>, point in cartesian space 
+
+    template <int N, typename FP = double>
+    using VecX = Vector<FP, N>;
+
+    template <int ROWS, int COLS, typename FP = double>
+    using MatX = Matrix<FP, ROWS, COLS>;
 
 } // namespace robospace
 

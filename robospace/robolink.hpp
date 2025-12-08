@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-11-27 00:39:17
- * Last Modified: 2025-12-05 00:21:12
+ * Last Modified: 2025-12-09 00:38:21
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -20,51 +20,68 @@ namespace robospace {
         PRISMATIC
     };
 
+    /**
+     * @brief RoboLink class
+     *
+     * @tparam FP floating point type
+     */
     template <typename FP = double>
     class RoboLink {
     public:
         RoboLink() = default;
         ~RoboLink() = default;
 
+        /**
+         * @brief Construct a new Robo Link object
+         * 
+         * @param name link name
+         * @param theta joint angle, unit: degree
+         * @param d link offset, unit: mm
+         * @param a_i1 link length, unit: mm
+         * @param alpha_i1 link twist, unit: degree
+         * @param offset joint offset, unit: degree(for revolute joint), mm(for prismatic joint)
+         * @param qlim joint limit, unit: degree(for revolute joint), mm(for prismatic joint)
+         * @param type link type
+         */
         RoboLink(std::string name,
-            FP theta, FP d, FP a, FP alpha,
+            FP theta, FP d, FP a_i1, FP alpha_i1,
             FP offset,
-            Vector<FP, 2> qlim,
+            VecX<2, FP> qlim,
             JointType type) :
-            name_(name), theta_(theta), d_(d), a_(a), alpha_(alpha), offset_(offset), jtype_(type), qlim_(qlim)
+            name_(name), theta_(theta), d_(d), a_i1_(a_i1), alpha_i1_(alpha_i1), offset_(offset), jtype_(type), qlim_(qlim)
         {
         }
 
-        void create(const char *name, FP theta, FP d, FP a, FP alpha, FP offset, Vector<FP, 2> qlim, JointType type)
+        void create(const char *name, FP theta, FP d, FP a, FP alpha, FP offset, VecX<2, FP> qlim, JointType type)
         {
             name_ = name;
             theta_ = theta;
             d_ = d;
-            a_ = a;
-            alpha_ = alpha;
+            a_i1_ = a;
+            alpha_i1_ = alpha;
             offset_ = offset;
             qlim_ = qlim;
             jtype_ = type;
         }
 
     private:
-        std::string name_{ "" }; // link name
-        FP theta_;            // joint angle
-        FP d_;                // link offset (for revolute joint)
-        FP a_;                // link length
-        FP alpha_;            // link twist
-        FP offset_;           // joint offset
-        Vector<FP, 2> qlim_;  // joint limit
-        JointType jtype_;       // link type
+        std::string name_{ "" };    // link name
+        FP theta_;                  // joint angle
+        FP d_;                      // link offset (for revolute joint)
+        FP a_i1_;                   // link length
+        FP alpha_i1_;               // link twist
+        FP offset_;                 // joint offset
+        VecX<2, FP> qlim_;        // joint limit
+        JointType jtype_;           // link type
 
     public:
         std::string name() const { return name_; }
         FP theta() const { return theta_; }
         FP d() const { return d_; }
-        FP a() const { return a_; }
-        FP alpha() const { return alpha_; }
+        FP a_i1() const { return a_i1_; }
+        FP alpha_i1() const { return alpha_i1_; }
         FP offset() const { return offset_; }
-        Vector<FP, 2> qlim() const { return qlim_; }
+        VecX<2, FP> qlim() const { return qlim_; }
         JointType jtype() const { return jtype_; }
     };
 
