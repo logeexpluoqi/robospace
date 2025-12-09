@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-11-27 00:39:34
- * Last Modified: 2025-12-09 00:40:13
+ * Last Modified: 2025-12-09 18:09:35
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -36,6 +36,7 @@ namespace robospace {
             if(links.size() != LINK_NUM) {
                 throw std::invalid_argument("links size must be equal to LINK_NUM");
             }
+            links_ = links;
         }
 
         void create(const char *name, const std::vector<RoboLink<FP>> &links)
@@ -48,24 +49,37 @@ namespace robospace {
 
         virtual CPt<FP> fk(const VecX<LINK_NUM, FP> &q)
         {
+            for(int i = 0; i < LINK_NUM; i++) {
+                if(links_[i].jtype() == JointType::REVOLUTE) {
+                    links_[i].theta(q(i));
+                } else if(links_[i].jtype() == JointType::PRISMATIC_A) {
+                    links_[i].a(q(i));
+                } else {
+                    links_[i].d(q(i));
+                }
+            }
             MatX<4, 4, FP> T = MatX<4, 4, FP>::Identity();
             MatX<4, 4, FP> Ti_i1;
             for(auto &link : links_) {
-                auto alpha_i1 = deg2rad(link.alpha_i1());
-                auto a_i1 = link.a_i1();
-                auto d = link.d();
-                auto theta = deg2rad(link.theta());
+                FP alpha = deg2rad(link.alpha()), a = link.a(), d = link.d(), theta = deg2rad(link.theta());
+
+                if(link.jtype() == JointType::REVOLUTE) {
+                    theta = deg2rad(link.theta() + link.offset());
+                } else if(link.jtype() == JointType::PRISMATIC_A) {
+                    a = link.a() + link.offset();
+                } else {
+                    d = link.d() + link.offset();
+                }
 
                 Ti_i1 <<
-                    cos(theta), -sin(theta), 0, a_i1,
-                    sin(theta) *cos(alpha_i1), cos(theta) *cos(alpha_i1), -sin(alpha_i1), -sin(alpha_i1) * d,
-                    sin(theta) *sin(alpha_i1), cos(theta) *sin(alpha_i1), cos(alpha_i1), cos(alpha_i1) *d,
+                    cos(theta), -sin(theta), 0, a,
+                    sin(theta) * cos(alpha), cos(theta) * cos(alpha), -sin(alpha), -sin(alpha) * d,
+                    sin(theta) * sin(alpha), cos(theta) * sin(alpha), cos(alpha), cos(alpha) * d,
                     0, 0, 0, 1;
                 T = T * Ti_i1;
             }
             T_ = T;
-            CPt<FP> pt;
-            return pt;
+            return t2p(T);
         }
 
         virtual VecX<LINK_NUM, FP> ik(const CPt<FP> &pt)
@@ -73,7 +87,6 @@ namespace robospace {
             VecX<LINK_NUM, FP> q;
             return q;
         }
-
 
     private:
         std::string name_;
@@ -83,7 +96,7 @@ namespace robospace {
     public:
         const std::string &name() const { return name_; }
         const std::vector<RoboLink<FP>> &links() const { return links_; }
-
+        const MatX<4, 4, FP> &T() const { return T_; }
     };
 
 

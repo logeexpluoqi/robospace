@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-11-27 00:39:17
- * Last Modified: 2025-12-09 00:38:21
+ * Last Modified: 2025-12-09 18:21:55
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -16,8 +16,9 @@
 namespace robospace {
 
     enum class JointType {
-        REVOLUTE,
-        PRISMATIC
+        REVOLUTE, // revolute joint
+        PRISMATIC_D, // prismatic joint, offset along d axis
+        PRISMATIC_A, // prismatic joint, offset along a axis
     };
 
     /**
@@ -35,30 +36,30 @@ namespace robospace {
          * @brief Construct a new Robo Link object
          * 
          * @param name link name
-         * @param theta joint angle, unit: degree
+         * @param alpha link twist, unit: degree
+         * @param a link length, unit: mm
          * @param d link offset, unit: mm
-         * @param a_i1 link length, unit: mm
-         * @param alpha_i1 link twist, unit: degree
+         * @param theta joint angle, unit: degree
          * @param offset joint offset, unit: degree(for revolute joint), mm(for prismatic joint)
          * @param qlim joint limit, unit: degree(for revolute joint), mm(for prismatic joint)
          * @param type link type
          */
         RoboLink(std::string name,
-            FP theta, FP d, FP a_i1, FP alpha_i1,
+            FP alpha, FP a, FP d, FP theta,
             FP offset,
             VecX<2, FP> qlim,
             JointType type) :
-            name_(name), theta_(theta), d_(d), a_i1_(a_i1), alpha_i1_(alpha_i1), offset_(offset), jtype_(type), qlim_(qlim)
+            name_(name), theta_(theta), d_(d), a_(a), alpha_(alpha), offset_(offset), jtype_(type), qlim_(qlim)
         {
         }
 
-        void create(const char *name, FP theta, FP d, FP a, FP alpha, FP offset, VecX<2, FP> qlim, JointType type)
+        void create(const char *name, FP alpha, FP a, FP d, FP theta, FP offset, VecX<2, FP> qlim, JointType type)
         {
             name_ = name;
             theta_ = theta;
             d_ = d;
-            a_i1_ = a;
-            alpha_i1_ = alpha;
+            a_ = a;
+            alpha_ = alpha;
             offset_ = offset;
             qlim_ = qlim;
             jtype_ = type;
@@ -66,23 +67,37 @@ namespace robospace {
 
     private:
         std::string name_{ "" };    // link name
-        FP theta_;                  // joint angle
-        FP d_;                      // link offset (for revolute joint)
-        FP a_i1_;                   // link length
-        FP alpha_i1_;               // link twist
-        FP offset_;                 // joint offset
-        VecX<2, FP> qlim_;        // joint limit
+        FP alpha_;                  // link twist of previous link, unit: degree
+        FP a_;                      // link length of previous link, unit: mm
+        FP d_;                      // joint offset (for revolute joint), unit: mm
+        FP theta_;                  // joint angle, unit: degree
+        FP offset_;                 // joint offset, unit: degree(for revolute joint), mm(for prismatic joint)
+        VecX<2, FP> qlim_;          // joint limit, unit: degree(for revolute joint), mm(for prismatic joint)
         JointType jtype_;           // link type
 
     public:
         std::string name() const { return name_; }
+
         FP theta() const { return theta_; }
+        void theta(FP theta) { theta_ = theta; }
+
         FP d() const { return d_; }
-        FP a_i1() const { return a_i1_; }
-        FP alpha_i1() const { return alpha_i1_; }
+        void d(FP d) { d_ = d; }
+
+        FP a() const { return a_; }
+        void a(FP a) { a_ = a; }
+
+        FP alpha() const { return alpha_; }
+        void alpha(FP alpha) { alpha_ = alpha; }
+
         FP offset() const { return offset_; }
+        void offset(FP offset) { offset_ = offset; }
+
         VecX<2, FP> qlim() const { return qlim_; }
+        void qlim(VecX<2, FP> qlim) { qlim_ = qlim; }
+        
         JointType jtype() const { return jtype_; }
+        void jtype(JointType type) { jtype_ = type; }
     };
 
 } // namespace robospace
