@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-11-27 00:39:34
- * Last Modified: 2025-12-09 18:09:35
+ * Last Modified: 2025-12-10 00:33:46
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -96,7 +96,7 @@ namespace robospace {
     public:
         const std::string &name() const { return name_; }
         const std::vector<RoboLink<FP>> &links() const { return links_; }
-        const MatX<4, 4, FP> &T() const { return T_; }
+        const MatX<4, 4, FP> &se3() const { return T_; }
     };
 
 

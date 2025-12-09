@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-11-27 00:42:42
- * Last Modified: 2025-12-09 18:01:38
+ * Last Modified: 2025-12-10 00:37:3
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -18,36 +18,45 @@ static QShell &cli = QShellObj::obj();
 namespace xbot = robospace;
 
 std::vector<xbot::RoboLink<double>> links = {
+    /* name, alpha, a, d, theta, offset, qlim, type */
     {"L1", 0.0, 0.0, 223.4, 0.0, 0.0, {-360, 360}, xbot::JointType::REVOLUTE},
     {"L2", 90.0, 0.0, 0.0, 0.0, -90.0, {-180, 180}, xbot::JointType::REVOLUTE},
     {"L3", 0.0, -280, 0.0, 0.0, 0.0, {-156, 156}, xbot::JointType::REVOLUTE},
-    {"L4", 0.0, -255, 117.5, 0.0, -90.0, {-360, 360}, xbot::JointType::REVOLUTE},
+    {"L4", 0.0, -225, 117.5, 0.0, -90.0, {-360, 360}, xbot::JointType::REVOLUTE},
     {"L5", 90.0, 0.0, 120, 0.0, 0.0, {-360, 360}, xbot::JointType::REVOLUTE},
     {"L6", -90.0, 0.0, 88.0, 0.0, 0.0, {-360, 360}, xbot::JointType::REVOLUTE},
 };
 static xbot::RoboChain<6> chain("chain", links);
 
-static int args_fk(int argc, char **argv)
+static int cmd_fk(int argc, char **argv)
 {
     if(argc != 7) {
-        return -1;
+        cli.println(" Usage: fk <q1 q2 q3 q4 q5 q6>");
+        return 0;
     }
     auto pose = chain.fk({ std::stod(argv[1]), std::stod(argv[2]), std::stod(argv[3]), std::stod(argv[4]), std::stod(argv[5]), std::stod(argv[6]) });
-    cli.println("x: %f, y: %f, z: %f, rx: %f, ry: %f, rz: %f",
+    cli.println(" pose: %10.3f, %10.3f, %10.3f, %10.3f, %10.3f, %10.3f",
         pose(0), pose(1), pose(2), pose(3), pose(4), pose(5));
+    return 0;
+}
+CMD_EXPORT("fk", cmd_fk, "<q1 q2 q3 q4 q5 q6> Forward Kinematics");
+
+static int args_se3(int argc, char **argv)
+{
+    std::cout << "se3: \r\n" << chain.se3() << std::endl;
     return 0;
 }
 
 static QShell::ArgsTable table[] = {
-    {"fk", args_fk, "<q1 q2 q3 q4 q5 q6> Forward Kinematics"},
+    {"se3", args_se3, "SE3 Transform"},
 };
 
 static int cmd_xbot(int argc, char **argv)
 {
     if(argc == 1) {
-        cli.println("xbot    alpha    a    d    theta    offset    qlim_min    qlim_max");
+        cli.println("xbot     alpha         a         d           theta      offset    qlim_min    qlim_max");
         for(auto &link : chain.links()) {
-            cli.println("%s: %f, %f, %f, %f, %f, %f, %f, %f",
+            cli.println("%s: %10.3f, %10.3f, %10.3f, %10.3f, %10.3f, %10.3f, %10.3f",
                 link.name().c_str(), 
                 link.alpha(), 
                 link.a(), 
@@ -70,10 +79,10 @@ static int cmd_xbot(int argc, char **argv)
                                  chain.links()[3].offset(), 
                                  chain.links()[4].offset(), 
                                  chain.links()[5].offset() };
-        cli.println(" q: %f, %f, %f, %f, %f, %f",
+        cli.println(" q: %10.3f, %10.3f, %10.3f, %10.3f, %10.3f, %10.3f",
             q(0), q(1), q(2), q(3), q(4), q(5));
         auto pose = chain.fk(q);
-        cli.println("x: %f, y: %f, z: %f, rx: %f, ry: %f, rz: %f",
+        cli.println(" x: %10.3f, %10.3f, %10.3f, %10.3f, %10.3f, %10.3f",
             pose(0), pose(1), pose(2), pose(3), pose(4), pose(5));
         return 0;
     }

@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-12-05 00:43:23
- * Last Modified: 2025-12-09 17:39:12
+ * Last Modified: 2025-12-10 00:24:33
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -48,19 +48,8 @@ namespace robospace {
     template<typename T = double>
     VecX<3, T> rot2eul(const MatX<3, 3, T> &R)
     {
-        T rx, ry, rz;
-        ry = atan2(-R(2, 0), sqrt(R(0, 0) * R(0, 0) + R(1, 0) * R(1, 0)));
-        if(ry == M_PI_2) {
-            rz = 0;
-            rx = atan2(R(0, 1), R(1, 1));
-        } else if(ry == -M_PI_2) {
-            rz = 0;
-            rx = -atan2(R(0, 1), R(1, 1));
-        } else {
-            rz = atan2(R(1, 0) / cos(ry), R(0, 0) / cos(ry));
-            rx = atan2(R(2, 1) / cos(ry), R(2, 2) / cos(ry));
-        }
-        return rad2deg(VecX<3, T>(rx, ry, rz));
+        VecX<3, T> eul = rad2deg(R.canonicalEulerAngles(0, 1, 2)); // ZYX
+        return {eul(2), eul(1), eul(0)};
     }
 
     /**
@@ -73,7 +62,8 @@ namespace robospace {
     MatX<3, 3, T> eul2rot(const VecX<3, T> &eul)
     {
         eul = rad2deg(eul);
-        MatX<3, 3, T> R = AngleAxis<T>(eul(2), VecX<3, T>::UnitZ()) *
+        MatX<3, 3, T> R =
+            AngleAxis<T>(eul(2), VecX<3, T>::UnitZ()) *
             AngleAxis<T>(eul(1), VecX<3, T>::UnitY()) *
             AngleAxis<T>(eul(0), VecX<3, T>::UnitX()).toRotationMatrix();
         return R;
