@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-12-05 00:43:23
- * Last Modified: 2025-12-10 00:24:33
+ * Last Modified: 2025-12-10 13:50:2
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -48,7 +48,7 @@ namespace robospace {
     template<typename T = double>
     VecX<3, T> rot2eul(const MatX<3, 3, T> &R)
     {
-        VecX<3, T> eul = rad2deg(R.canonicalEulerAngles(0, 1, 2)); // ZYX
+        VecX<3, T> eul = rad2deg(R.canonicalEulerAngles(0, 1, 2)); // X-Y-Z
         return {eul(2), eul(1), eul(0)};
     }
 

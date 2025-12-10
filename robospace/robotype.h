@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-12-04 23:31:36
- * Last Modified: 2025-12-09 15:19:0
+ * Last Modified: 2025-12-10 10:21:32
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -11,6 +11,7 @@
 #define _ROBOTYPE_H_
 
 #include <Eigen/Dense>
+#include <Eigen/Geometry>
 
 namespace robospace {
     using namespace Eigen;

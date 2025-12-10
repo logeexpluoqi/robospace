@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-11-27 00:39:34
- * Last Modified: 2025-12-10 00:33:46
+ * Last Modified: 2025-12-10 17:22:6
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -47,13 +47,17 @@ namespace robospace {
             }
         }
 
+        /**
+         * Forward kinematics
+         * @param q joint angle vector, [q1, q2, ..., qn]
+         * @return CPt<FP> end effector position, [x, y, z, rx, ry, rz]
+         * @note The end effector position is in the world frame
+         */
         virtual CPt<FP> fk(const VecX<LINK_NUM, FP> &q)
         {
             for(int i = 0; i < LINK_NUM; i++) {
                 if(links_[i].jtype() == JointType::REVOLUTE) {
                     links_[i].theta(q(i));
-                } else if(links_[i].jtype() == JointType::PRISMATIC_A) {
-                    links_[i].a(q(i));
                 } else {
                     links_[i].d(q(i));
                 }
@@ -65,8 +69,6 @@ namespace robospace {
 
                 if(link.jtype() == JointType::REVOLUTE) {
                     theta = deg2rad(link.theta() + link.offset());
-                } else if(link.jtype() == JointType::PRISMATIC_A) {
-                    a = link.a() + link.offset();
                 } else {
                     d = link.d() + link.offset();
                 }
@@ -96,7 +98,7 @@ namespace robospace {
     public:
         const std::string &name() const { return name_; }
         const std::vector<RoboLink<FP>> &links() const { return links_; }
-        const MatX<4, 4, FP> &se3() const { return T_; }
+        const MatX<4, 4, FP> &tform() const { return T_; }
     };
 
 

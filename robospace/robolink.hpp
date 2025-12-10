@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-11-27 00:39:17
- * Last Modified: 2025-12-09 18:21:55
+ * Last Modified: 2025-12-10 16:14:10
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -17,8 +17,7 @@ namespace robospace {
 
     enum class JointType {
         REVOLUTE, // revolute joint
-        PRISMATIC_D, // prismatic joint, offset along d axis
-        PRISMATIC_A, // prismatic joint, offset along a axis
+        PRISMATIC, // prismatic joint, offset along d axis
     };
 
     /**
@@ -36,10 +35,10 @@ namespace robospace {
          * @brief Construct a new Robo Link object
          * 
          * @param name link name
-         * @param alpha link twist, unit: degree
-         * @param a link length, unit: mm
-         * @param d link offset, unit: mm
-         * @param theta joint angle, unit: degree
+         * @param alpha the angle of rotation from zi axis to zi+1 axis around the xi axis, unit: degree
+         * @param a the distance along the xi axis, moving from zi axis to zi+1 axis, unit: mm
+         * @param d the distance along the zi axis, moving from xi-1 axis to xi axis, unit: mm
+         * @param theta rotate the angle from xi-1 axis to xi axis around the zi axis, unit: degree
          * @param offset joint offset, unit: degree(for revolute joint), mm(for prismatic joint)
          * @param qlim joint limit, unit: degree(for revolute joint), mm(for prismatic joint)
          * @param type link type
