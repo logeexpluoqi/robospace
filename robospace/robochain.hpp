@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-11-27 00:39:34
- * Last Modified: 2025-12-10 17:22:6
+ * Last Modified: 2025-12-10 23:51:49
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -88,6 +88,13 @@ namespace robospace {
         {
             VecX<LINK_NUM, FP> q;
             return q;
+        }
+
+        virtual VecX<3, FP> jacobian(const VecX<LINK_NUM, FP> &q)
+        {
+            VecX<3, FP> jac;
+           
+            return jac;
         }
 
     private:
