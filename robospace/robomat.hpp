@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-11-27 00:39:4
- * Last Modified: 2025-12-11 19:01:26
+ * Last Modified: 2025-12-12 00:52:15
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -51,16 +51,16 @@ namespace robospace {
      * @return Mi, m*p x n*q Matrix
      */
     template<typename FP = double>
-    MatX<XDIM, XDIM, FP> mat2vec(MatX<XDIM, XDIM, FP> Ai, MatX<XDIM, XDIM, FP> Bi)
+    MatX<DYNAMIC, DYNAMIC, FP> mat2vec(MatX<DYNAMIC, DYNAMIC, FP> Ai, MatX<DYNAMIC, DYNAMIC, FP> Bi)
     {
         auto arows = Ai.rows();
         auto acols = Ai.cols();
         auto brows = Bi.rows();
         auto bcols = Bi.cols();
         
-        MatX<XDIM, XDIM, FP> Mi(arows * brows, acols * bcols * 2);
-        MatX<XDIM, XDIM, FP> Ia = MatX<XDIM, XDIM, FP>::Identity(arows, arows);
-        MatX<XDIM, XDIM, FP> Ib = MatX<XDIM, XDIM, FP>::Identity(brows, brows);
+        MatX<DYNAMIC, DYNAMIC, FP> Mi(arows * brows, acols * bcols * 2);
+        MatX<DYNAMIC, DYNAMIC, FP> Ia = MatX<DYNAMIC, DYNAMIC, FP>::Identity(arows, arows);
+        MatX<DYNAMIC, DYNAMIC, FP> Ib = MatX<DYNAMIC, DYNAMIC, FP>::Identity(brows, brows);
 
         Mi << kron(Ia, Ai), -kron(Bi.transpose(), Ib);
         return Mi;

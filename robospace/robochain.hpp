@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-11-27 00:39:34
- * Last Modified: 2025-12-11 17:09:29
+ * Last Modified: 2025-12-12 00:59:41
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -46,14 +46,14 @@ namespace robospace {
                 throw std::invalid_argument("links size must be equal to LINK_NUM");
             }
         }
-
+        
         /**
-         * Forward kinematics
-         * @param q joint angle vector, [q1, q2, ..., qn]
-         * @return CPt<FP> end effector position, [x, y, z, rx, ry, rz]
-         * @note The end effector position is in the world frame
+         * @brief se3 transformation matrix
+         *
+         * @param q joint angle vector, [q1, q2, q3, ..., qn]
+         * @return MatX<4, 4, FP> transformation matrix
          */
-        virtual CPt<FP> fk(const VecX<LINK_NUM, FP> &q)
+        MatX<4, 4, FP> se3(const VecX<LINK_NUM, FP> &q)
         {
             for(int i = 0; i < LINK_NUM; i++) {
                 if(links_[i].jtype() == JointType::REVOLUTE) {
@@ -80,23 +80,81 @@ namespace robospace {
                     0, 0, 0, 1;
                 T = T * Ti_i1;
             }
-            T_ = T;
-            return t2p(T, "XYZ");
+            return T;
         }
 
-        virtual VecX<LINK_NUM, FP> ik(const CPt<FP> &pt)
+        /**
+         * @brief se3 transformation matrix
+         *
+         * @param xyz position vector, [x, y, z]
+         * @param rpy euler angle vector, [rx, ry, rz]
+         * @param order euler angle order, default is "ZYX"
+         * @return MatX<4, 4, FP> transformation matrix
+         */
+        MatX<4, 4, FP> se3(const VecX<3, FP> &xyz, const VecX<3, FP> &rpy, const std::string &order = "ZYX")
+        {
+            MatX<4, 4, FP> T = MatX<4, 4, FP>::Identity();
+            T.template block<3, 3>(0, 0) = eul2rot(rpy, order);
+            T.template block<3, 1>(0, 3) = xyz;
+            return T;
+        }
+
+        /**
+         * @brief se3 transformation matrix
+         *
+         * @param pose pose vector, [x, y, z, rx, ry, rz]
+         * @param order euler angle order, default is "ZYX"
+         * @return MatX<4, 4, FP> transformation matrix
+         */
+        MatX<4, 4, FP> se3(const VecX<6, FP> &pose, const std::string &order = "ZYX")
+        {
+            return se3(pose.template block<3, 1>(0, 0), pose.template block<3, 1>(3, 0), order);
+        }
+
+        /**
+         * Forward kinematics
+         * @param q joint angle vector, [q1, q2, ..., qn]
+         * @param order euler angle order, default is "XYZ"
+         * @return CPt<FP> end effector position, [x, y, z, rx, ry, rz]
+         * @note The end effector position is in the world frame
+         */
+        virtual CPt<FP> fk(const VecX<LINK_NUM, FP> &q, const std::string &order = "ZYX")
+        {
+            T_ = se3(q);
+            return t2p(T_, order);
+        }
+        
+        /**
+         * @brief inverse kinematics
+         *
+         * @param pt end effector position, [x, y, z, rx, ry, rz]
+         * @param order euler angle order, default is "XYZ"
+         * @return VecX<LINK_NUM, FP> joint angle vector, [q1, q2, ..., qn]
+         */
+        virtual VecX<LINK_NUM, FP> ik(const CPt<FP> &pt, const std::string &order = "ZYX")
         {
             VecX<LINK_NUM, FP> q;
             return q;
         }
 
-        virtual VecX<3, FP> jacobian(const VecX<LINK_NUM, FP> &q)
-        {
-            VecX<3, FP> jaco;
+        /**
+         * @brief jacobian matrix
+         * @tparam M jacobian matrix row number
+         * @param q joint angle vector, [q1, q2, ..., qn]
+         * @return VecX<3, FP> jacobian matrix, [j1, j2, j3]
+         */
+        virtual MatX<DYNAMIC, LINK_NUM, FP> jacobian(const VecX<LINK_NUM, FP> &q)
+        {            
+            MatX<DYNAMIC, LINK_NUM, FP> jaco;
 
             return jaco;
         }
 
+        /**
+         * @brief joint angle vector
+         *
+         * @return JPt<LINK_NUM, FP> joint angle vector, [q1, q2, ..., qn]
+         */
         JPt<LINK_NUM, FP> joints() const
         {
             JPt<LINK_NUM, FP> q;
@@ -110,6 +168,11 @@ namespace robospace {
             return q;
         }
 
+        /**
+         * @brief joint offset vector
+         *
+         * @return VecX<LINK_NUM, FP> joint offset vector, [o1, o2, ..., on]
+         */
         VecX<LINK_NUM, FP> offsets() const
         {
             VecX<LINK_NUM, FP> offset;
@@ -127,7 +190,7 @@ namespace robospace {
     public:
         const std::string &name() const { return name_; }
         const std::vector<RoboLink<FP>> &links() const { return links_; }
-        const MatX<4, 4, FP> &tform() const { return T_; }
+        const MatX<4, 4, FP> &se3() const { return T_; }
     };
 
 } // namespace robospace

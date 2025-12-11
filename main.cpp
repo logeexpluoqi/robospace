@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-11-27 00:42:42
- * Last Modified: 2025-12-11 11:43:26
+ * Last Modified: 2025-12-12 00:59:48
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -59,7 +59,7 @@ CMD_EXPORT("fk", cmd_fk, "<q1 q2 q3 q4 q5 q6 q7> Forward Kinematics");
 
 static int args_tform(int argc, char **argv)
 {
-    std::cout << "tform: \r\n" << chain.tform() << std::endl;
+    std::cout << "tform: \r\n" << chain.se3() << std::endl;
     return 0;
 }
 

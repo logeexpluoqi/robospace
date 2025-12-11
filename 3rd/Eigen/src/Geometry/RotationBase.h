@@ -66,8 +66,8 @@ class RotationBase {
 
   /** \returns the concatenation of the rotation \c *this with a generic expression \a e
    * \a e can be:
-   *  - a DimxDim linear transformation matrix
-   *  - a DimxDim diagonal matrix (axis aligned scaling)
+   *  - a DimDYNAMIC linear transformation matrix
+   *  - a DimDYNAMIC diagonal matrix (axis aligned scaling)
    *  - a vector of size Dim
    */
   template <typename OtherDerived>
@@ -117,11 +117,11 @@ struct rotation_base_generic_product_selector<RotationDerived, MatrixType, false
   }
 };
 
-template <typename RotationDerived, typename Scalar, int Dim, int MaxDim>
-struct rotation_base_generic_product_selector<RotationDerived, DiagonalMatrix<Scalar, Dim, MaxDim>, false> {
+template <typename RotationDerived, typename Scalar, int Dim, int MaDYNAMIC>
+struct rotation_base_generic_product_selector<RotationDerived, DiagonalMatrix<Scalar, Dim, MaDYNAMIC>, false> {
   typedef Transform<Scalar, Dim, Affine> ReturnType;
   EIGEN_DEVICE_FUNC static inline ReturnType run(const RotationDerived& r,
-                                                 const DiagonalMatrix<Scalar, Dim, MaxDim>& m) {
+                                                 const DiagonalMatrix<Scalar, Dim, MaDYNAMIC>& m) {
     ReturnType res(r);
     res.linear() *= m;
     return res;
