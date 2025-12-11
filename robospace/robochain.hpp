@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-11-27 00:39:34
- * Last Modified: 2025-12-11 11:30:40
+ * Last Modified: 2025-12-11 17:09:29
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -92,9 +92,9 @@ namespace robospace {
 
         virtual VecX<3, FP> jacobian(const VecX<LINK_NUM, FP> &q)
         {
-            VecX<3, FP> jac;
+            VecX<3, FP> jaco;
 
-            return jac;
+            return jaco;
         }
 
         JPt<LINK_NUM, FP> joints() const

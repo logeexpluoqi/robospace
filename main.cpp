@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-11-27 00:42:42
- * Last Modified: 2025-12-11 11:36:8
+ * Last Modified: 2025-12-11 11:43:26
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -85,10 +85,10 @@ static int cmd_xbot(int argc, char **argv)
 
         xbot::JPt<7> q = chain.joints();
         xbot::VecX<7> offset = chain.offsets();
-        cli.println(" q: %10.3f, %10.3f, %10.3f, %10.3f, %10.3f, %10.3f, %10.3f",
+        cli.println("\r\n-q: %10.3f, %10.3f, %10.3f, %10.3f, %10.3f, %10.3f, %10.3f",
             q(0), q(1), q(2), q(3), q(4), q(5), q(6));
         xbot::VecX<6> pose = chain.fk(q);
-        cli.println(" x: %10.3f, %10.3f, %10.3f, %10.3f, %10.3f, %10.3f",
+        cli.println("-x: %10.3f, %10.3f, %10.3f, %10.3f, %10.3f, %10.3f",
             pose(0), pose(1), pose(2), pose(3), pose(4), pose(5));
         return 0;
     }
