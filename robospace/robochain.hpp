@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-11-27 00:39:34
- * Last Modified: 2025-12-12 00:59:41
+ * Last Modified: 2025-12-12 01:07:2
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -114,7 +114,7 @@ namespace robospace {
         /**
          * Forward kinematics
          * @param q joint angle vector, [q1, q2, ..., qn]
-         * @param order euler angle order, default is "XYZ"
+         * @param order euler angle order, default is "ZYX"
          * @return CPt<FP> end effector position, [x, y, z, rx, ry, rz]
          * @note The end effector position is in the world frame
          */
@@ -128,7 +128,7 @@ namespace robospace {
          * @brief inverse kinematics
          *
          * @param pt end effector position, [x, y, z, rx, ry, rz]
-         * @param order euler angle order, default is "XYZ"
+         * @param order euler angle order, default is "ZYX"
          * @return VecX<LINK_NUM, FP> joint angle vector, [q1, q2, ..., qn]
          */
         virtual VecX<LINK_NUM, FP> ik(const CPt<FP> &pt, const std::string &order = "ZYX")
