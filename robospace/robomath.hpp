@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-12-05 00:43:23
- * Last Modified: 2025-12-10 13:50:2
+ * Last Modified: 2025-12-11 10:20:32
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -43,29 +43,83 @@ namespace robospace {
      * @brief Convert a rotation matrix to a euler angle vector
      *
      * @param R Rotation matrix
+     * @param order Euler angle order, default is "ZYX"
      * @return VecX<3, T> Euler angle vector, [rx, ry, rz]
      */
     template<typename T = double>
-    VecX<3, T> rot2eul(const MatX<3, 3, T> &R)
+    VecX<3, T> rot2eul(const MatX<3, 3, T> &R, const std::string &order = "ZYX")
     {
-        VecX<3, T> eul = rad2deg(R.canonicalEulerAngles(0, 1, 2)); // X-Y-Z
-        return {eul(2), eul(1), eul(0)};
+        VecX<3, T> eul;
+        if(order == "ZYX") {
+            eul = rad2deg(R.canonicalEulerAngles(2, 1, 0)); // Z-Y-X
+        } else if(order == "XYZ") {
+            eul = rad2deg(R.canonicalEulerAngles(0, 1, 2)); // Z-Y-X
+        } else if(order == "YXZ") {
+            eul = rad2deg(R.canonicalEulerAngles(1, 2, 0)); // Y-Z-X
+        } else if(order == "YZX") {
+            eul = rad2deg(R.canonicalEulerAngles(1, 0, 2)); // Y-X-Z
+        } else if(order == "XZY") {
+            eul = rad2deg(R.canonicalEulerAngles(0, 2, 1)); // X-Z-Y
+        } else if(order == "ZXY") {
+            eul = rad2deg(R.canonicalEulerAngles(2, 0, 1)); // Z-X-Y
+        } else if(order == "ZYZ") {
+            eul = rad2deg(R.canonicalEulerAngles(2, 1, 2)); // Z-Y-Z
+        } else {
+            throw std::runtime_error("Invalid euler angle order");
+        }
+        return eul;
     }
 
     /**
      * @brief Convert a euler angle vector to a rotation matrix
      *
      * @param eul Euler angle vector, [rx, ry, rz]
+     * @param order Euler angle order, default is "ZYX"
      * @return MatX<3, 3, T> Rotation matrix
      */
     template<typename T = double>
-    MatX<3, 3, T> eul2rot(const VecX<3, T> &eul)
+    MatX<3, 3, T> eul2rot(const VecX<3, T> &eul, const std::string &order = "ZYX")
     {
         eul = rad2deg(eul);
-        MatX<3, 3, T> R =
-            AngleAxis<T>(eul(2), VecX<3, T>::UnitZ()) *
-            AngleAxis<T>(eul(1), VecX<3, T>::UnitY()) *
-            AngleAxis<T>(eul(0), VecX<3, T>::UnitX()).toRotationMatrix();
+        MatX<3, 3, T> R = MatX<3, 3, T>::Identity();
+        if(order == "ZYX") {
+            R =
+                AngleAxis<T>(eul(2), VecX<3, T>::UnitZ()) *
+                AngleAxis<T>(eul(1), VecX<3, T>::UnitY()) *
+                AngleAxis<T>(eul(0), VecX<3, T>::UnitX()).toRotationMatrix();
+        } else if(order == "XYZ") {
+            R =
+                AngleAxis<T>(eul(0), VecX<3, T>::UnitX()) *
+                AngleAxis<T>(eul(1), VecX<3, T>::UnitY()) *
+                AngleAxis<T>(eul(2), VecX<3, T>::UnitZ()).toRotationMatrix();
+        } else if(order == "YXZ") {
+            R =
+                AngleAxis<T>(eul(1), VecX<3, T>::UnitY()) *
+                AngleAxis<T>(eul(2), VecX<3, T>::UnitZ()) *
+                AngleAxis<T>(eul(0), VecX<3, T>::UnitX()).toRotationMatrix();
+        } else if(order == "YZX") {
+            R =
+                AngleAxis<T>(eul(1), VecX<3, T>::UnitY()) *
+                AngleAxis<T>(eul(2), VecX<3, T>::UnitX()) *
+                AngleAxis<T>(eul(0), VecX<3, T>::UnitZ()).toRotationMatrix();
+        } else if(order == "XZY") {
+            R =
+                AngleAxis<T>(eul(0), VecX<3, T>::UnitX()) *
+                AngleAxis<T>(eul(2), VecX<3, T>::UnitZ()) *
+                AngleAxis<T>(eul(1), VecX<3, T>::UnitY()).toRotationMatrix();
+        } else if(order == "ZXY") {
+            R =
+                AngleAxis<T>(eul(2), VecX<3, T>::UnitZ()) *
+                AngleAxis<T>(eul(0), VecX<3, T>::UnitX()) *
+                AngleAxis<T>(eul(1), VecX<3, T>::UnitY()).toRotationMatrix();
+        } else if(order == "ZYZ") {
+            R =
+                AngleAxis<T>(eul(2), VecX<3, T>::UnitZ()) *
+                AngleAxis<T>(eul(1), VecX<3, T>::UnitY()) *
+                AngleAxis<T>(eul(0), VecX<3, T>::UnitZ()).toRotationMatrix();
+        } else {
+            throw std::runtime_error("Invalid euler angle order");
+        }
         return R;
     }
 
@@ -73,14 +127,15 @@ namespace robospace {
      * @brief Convert a transformation matrix to a pose vector
      *
      * @param tform Transformation matrix
+     * @param order Euler angle order, default is "ZYX"
      * @return VecX<6, T> Pose vector, [x, y, z, rx, ry, rz]
      */
     template<typename T = double>
-    VecX<6, T> t2p(const MatX<4, 4, T> &tform)
+    VecX<6, T> t2p(const MatX<4, 4, T> &tform, const std::string &order = "ZYX")
     {
         VecX<6, T> p;
         p.template block<3, 1>(0, 0) = tform.template block<3, 1>(0, 3);
-        p.template block<3, 1>(3, 0) = rot2eul<T>(tform.template block<3, 3>(0, 0));
+        p.template block<3, 1>(3, 0) = rot2eul<T>(tform.template block<3, 3>(0, 0), order);
         return p;
     }
 
@@ -91,10 +146,10 @@ namespace robospace {
      * @return MatX<4, 4, T> Transformation matrix
      */
     template<typename T = double>
-    MatX<4, 4, T> p2t(const VecX<6, T> &p)
+    MatX<4, 4, T> p2t(const VecX<6, T> &p, const std::string &order = "ZYX")
     {
         MatX<4, 4, T> tform;
-        tform.template block<3, 3>(0, 0) = eul2rot<T>(p.template block<3, 1>(3, 0));
+        tform.template block<3, 3>(0, 0) = eul2rot<T>(p.template block<3, 1>(3, 0), order);
         tform.template block<3, 1>(0, 3) = p.template block<3, 1>(0, 0);
         tform(3, 3) = 1.0;
         return tform;

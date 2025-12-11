@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-11-27 00:39:34
- * Last Modified: 2025-12-10 23:51:49
+ * Last Modified: 2025-12-11 11:30:40
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -75,13 +75,13 @@ namespace robospace {
 
                 Ti_i1 <<
                     cos(theta), -sin(theta), 0, a,
-                    sin(theta) * cos(alpha), cos(theta) * cos(alpha), -sin(alpha), -sin(alpha) * d,
-                    sin(theta) * sin(alpha), cos(theta) * sin(alpha), cos(alpha), cos(alpha) * d,
+                    sin(theta) *cos(alpha), cos(theta) *cos(alpha), -sin(alpha), -sin(alpha) * d,
+                    sin(theta) *sin(alpha), cos(theta) *sin(alpha), cos(alpha), cos(alpha) *d,
                     0, 0, 0, 1;
                 T = T * Ti_i1;
             }
             T_ = T;
-            return t2p(T);
+            return t2p(T, "XYZ");
         }
 
         virtual VecX<LINK_NUM, FP> ik(const CPt<FP> &pt)
@@ -93,8 +93,30 @@ namespace robospace {
         virtual VecX<3, FP> jacobian(const VecX<LINK_NUM, FP> &q)
         {
             VecX<3, FP> jac;
-           
+
             return jac;
+        }
+
+        JPt<LINK_NUM, FP> joints() const
+        {
+            JPt<LINK_NUM, FP> q;
+            for(int i = 0; i < LINK_NUM; i++) {
+                if(links_[i].jtype() == JointType::REVOLUTE) {
+                    q(i) = links_[i].theta();
+                } else {
+                    q(i) = links_[i].d();
+                }
+            }
+            return q;
+        }
+
+        VecX<LINK_NUM, FP> offsets() const
+        {
+            VecX<LINK_NUM, FP> offset;
+            for(int i = 0; i < LINK_NUM; i++) {
+                offset(i) = links_[i].offset();
+            }
+            return offset;
         }
 
     private:
@@ -107,7 +129,6 @@ namespace robospace {
         const std::vector<RoboLink<FP>> &links() const { return links_; }
         const MatX<4, 4, FP> &tform() const { return T_; }
     };
-
 
 } // namespace robospace
 

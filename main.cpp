@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-11-27 00:42:42
- * Last Modified: 2025-12-10 18:26:59
+ * Last Modified: 2025-12-11 11:36:8
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -31,13 +31,28 @@ static xbot::RoboChain<7> chain("chain", links);
 
 static int cmd_fk(int argc, char **argv)
 {
-    if(argc != 8) {
-        cli.println(" Usage: fk <q1 q2 q3 q4 q5 q6 q7>");
-        return 0;
+    if(argc == 3) {
+        auto qn = std::stoi(argv[1]) - 1;
+        if(qn < 0 || qn > 6) {
+            cli.println("qn out of range");
+            return 0;
+        }
+        auto angle = std::stod(argv[2]);
+        xbot::JPt<7> q = chain.joints();
+
+        q(qn) = angle;
+        auto pose = chain.fk(q);
+        cli.println(" pose: %10.3f, %10.3f, %10.3f, %10.3f, %10.3f, %10.3f",
+            pose(0), pose(1), pose(2), pose(3), pose(4), pose(5));
+
+    } else if(argc == 8) {
+        auto pose = chain.fk({ std::stod(argv[1]), std::stod(argv[2]), std::stod(argv[3]), std::stod(argv[4]), std::stod(argv[5]), std::stod(argv[6]), std::stod(argv[7]) });
+        cli.println(" pose: %10.3f, %10.3f, %10.3f, %10.3f, %10.3f, %10.3f",
+            pose(0), pose(1), pose(2), pose(3), pose(4), pose(5));
+    } else {
+        cli.println(" fk <q1 q2 q3 q4 q5 q6 q7>");
+        cli.println(" fk <qn> <1-7>");
     }
-    auto pose = chain.fk({ std::stod(argv[1]), std::stod(argv[2]), std::stod(argv[3]), std::stod(argv[4]), std::stod(argv[5]), std::stod(argv[6]), std::stod(argv[7]) });
-    cli.println(" pose: %10.3f, %10.3f, %10.3f, %10.3f, %10.3f, %10.3f",
-        pose(0), pose(1), pose(2), pose(3), pose(4), pose(5));
     return 0;
 }
 CMD_EXPORT("fk", cmd_fk, "<q1 q2 q3 q4 q5 q6 q7> Forward Kinematics");
@@ -68,23 +83,11 @@ static int cmd_xbot(int argc, char **argv)
                 link.qlim()(1));
         }
 
-        xbot::JPt<7> q = { chain.links()[0].theta(),
-                            chain.links()[1].theta(),
-                            chain.links()[2].theta(),
-                            chain.links()[3].theta(),
-                            chain.links()[4].theta(),
-                            chain.links()[5].theta(),
-                            chain.links()[6].theta() };
-        xbot::VecX<7> offset = { chain.links()[0].offset(),
-                                 chain.links()[1].offset(),
-                                 chain.links()[2].offset(),
-                                 chain.links()[3].offset(),
-                                 chain.links()[4].offset(),
-                                 chain.links()[5].offset(),
-                                 chain.links()[6].offset() };
+        xbot::JPt<7> q = chain.joints();
+        xbot::VecX<7> offset = chain.offsets();
         cli.println(" q: %10.3f, %10.3f, %10.3f, %10.3f, %10.3f, %10.3f, %10.3f",
             q(0), q(1), q(2), q(3), q(4), q(5), q(6));
-        auto pose = chain.fk(q);
+        xbot::VecX<6> pose = chain.fk(q);
         cli.println(" x: %10.3f, %10.3f, %10.3f, %10.3f, %10.3f, %10.3f",
             pose(0), pose(1), pose(2), pose(3), pose(4), pose(5));
         return 0;
@@ -100,4 +103,3 @@ int main(int argc, char **argv)
     cli.exec();
     return 0;
 }
-
