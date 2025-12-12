@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-12-12 13:54:40
- * Last Modified: 2025-12-12 14:29:50
+ * Last Modified: 2025-12-12 15:52:26
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -14,16 +14,18 @@
 #include "robospace/robolink.hpp"
 #include "robospace/robochain.hpp"
 
-class XBot7 : public robospace::RoboChain<7> {
+namespace rbs = robospace;
+
+class XBot7 : public rbs::RoboChain<7> {
 public:
     XBot7() = default;
-    XBot7(const std::string &name, const std::vector<robospace::RoboLink<double>> &links);
+    XBot7(const std::string &name, const std::vector<rbs::RoboLink<double>> &links);
 
     ~XBot7() = default;
 
-    void init(const std::string &name, const std::vector<robospace::RoboLink<double>> &links);
+    void init(const std::string &name, const std::vector<rbs::RoboLink<double>> &links);
 
-    robospace::MatX<robospace::DYNAMIC, 7, double> jacobian(const robospace::VecX<7, double> &q) override;
+    rbs::MatX<rbs::DYNAMIC, 7, double> jacobian(const rbs::VecX<7, double> &q) override;
 };
 
 /**
