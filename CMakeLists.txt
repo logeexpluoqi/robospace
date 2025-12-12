@@ -25,6 +25,10 @@ file(GLOB SRC
     ${CMAKE_SOURCE_DIR}/*.hpp
 )
 
+file(GLOB CMD_SRC
+    ${CMAKE_SOURCE_DIR}/cmd/*.cpp
+)
+
 add_executable(${PROJECT_NAME})
 
 add_subdirectory(3rd)
@@ -32,6 +36,7 @@ add_subdirectory(robospace)
 
 target_sources(${PROJECT_NAME} PRIVATE 
     ${SRC}
+    ${CMD_SRC}
 )
 
 target_include_directories(${PROJECT_NAME} PRIVATE 

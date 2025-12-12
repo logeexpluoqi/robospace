@@ -1,14 +1,14 @@
 /**
  * Author: luoqi
  * Created Date: 2025-11-27 00:39:4
- * Last Modified: 2025-12-12 00:52:15
+ * Last Modified: 2025-12-12 13:43:35
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
  */
 
-#ifndef _ROBOMAT_HPP_
-#define _ROBOMAT_HPP_
+#ifndef _ROBOTENSOR_HPP_
+#define _ROBOTENSOR_HPP_
 
 #include "robotype.h"
 

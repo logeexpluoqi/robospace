@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-11-27 00:39:34
- * Last Modified: 2025-12-12 01:07:2
+ * Last Modified: 2025-12-12 14:33:34
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -26,9 +26,9 @@ namespace robospace {
     class RoboChain {
     public:
         RoboChain() = default;
-        ~RoboChain() = default;
+        virtual ~RoboChain() = default;
 
-        RoboChain(const char *name, const std::vector<RoboLink<FP>> &links) : name_(name)
+        RoboChain(const std::string &name, const std::vector<RoboLink<FP>> &links) : name_(name)
         {
             if(LINK_NUM <= 0) {
                 throw std::invalid_argument("LINK_NUM must be greater than 0");
@@ -39,9 +39,10 @@ namespace robospace {
             links_ = links;
         }
 
-        void create(const char *name, const std::vector<RoboLink<FP>> &links)
+        void create(const std::string &name, const std::vector<RoboLink<FP>> &links)
         {
             name_ = name;
+            links_ = links;
             if(links.size() != LINK_NUM) {
                 throw std::invalid_argument("links size must be equal to LINK_NUM");
             }
@@ -87,14 +88,14 @@ namespace robospace {
          * @brief se3 transformation matrix
          *
          * @param xyz position vector, [x, y, z]
-         * @param rpy euler angle vector, [rx, ry, rz]
+         * @param rxyz fixed euler angle vector, [rx, ry, rz]
          * @param order euler angle order, default is "ZYX"
          * @return MatX<4, 4, FP> transformation matrix
          */
-        MatX<4, 4, FP> se3(const VecX<3, FP> &xyz, const VecX<3, FP> &rpy, const std::string &order = "ZYX")
+        MatX<4, 4, FP> se3(const VecX<3, FP> &xyz, const VecX<3, FP> &rxyz, const std::string &order = "ZYX")
         {
             MatX<4, 4, FP> T = MatX<4, 4, FP>::Identity();
-            T.template block<3, 3>(0, 0) = eul2rot(rpy, order);
+            T.template block<3, 3>(0, 0) = eul2rot(rxyz, order);
             T.template block<3, 1>(0, 3) = xyz;
             return T;
         }

@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-11-27 00:39:17
- * Last Modified: 2025-12-10 16:14:10
+ * Last Modified: 2025-12-12 14:02:13
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -29,7 +29,7 @@ namespace robospace {
     class RoboLink {
     public:
         RoboLink() = default;
-        ~RoboLink() = default;
+        virtual ~RoboLink() = default;
 
         /**
          * @brief Construct a new Robo Link object

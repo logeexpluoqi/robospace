@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-12-05 00:43:23
- * Last Modified: 2025-12-11 10:20:32
+ * Last Modified: 2025-12-12 13:42:32
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -153,6 +153,22 @@ namespace robospace {
         tform.template block<3, 1>(0, 3) = p.template block<3, 1>(0, 0);
         tform(3, 3) = 1.0;
         return tform;
+    }
+
+    /**
+     * @brief Inverse of a se3 transformation matrix
+     *
+     * @param tform se3 transformation matrix
+     * @return MatX<4, 4, T> Inverse of tform
+     */
+    template<typename T = double>
+    MatX<4, 4, T> se3inv(const MatX<4, 4, T> &tform)
+    {
+        MatX<4, 4, T> tform_inv;
+        tform_inv.template block<3, 3>(0, 0) = tform.template block<3, 3>(0, 0).transpose();
+        tform_inv.template block<3, 1>(0, 3) = -tform_inv.template block<3, 3>(0, 0) * tform.template block<3, 1>(0, 3);
+        tform_inv(3, 3) = 1.0;
+        return tform_inv;
     }
 
 } // namespace robospace

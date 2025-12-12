@@ -10,7 +10,7 @@
 #include <vector>
 #include "qshell/qshell.h"
 
-class Commands {
+class CmdReg {
 public:
 private:
     typedef int (*Callback)(int, char **);
@@ -34,11 +34,11 @@ public:
         return 0;
     }
 
-    Commands(std::string name, Callback cb, std::string help)
+    CmdReg(std::string name, Callback cb, std::string help)
     {
         regists.push_back({ name, cb, help });
     }
 };
 
 #define CMD_EXPORT(name, cb, help) \
-    static Commands __cmd_##cb(name, cb, help)
+    static CmdReg __cmd_##cb(name, cb, help)
