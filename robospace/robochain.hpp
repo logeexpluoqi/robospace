@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-11-27 00:39:34
- * Last Modified: 2025-12-12 14:33:34
+ * Last Modified: 2025-12-15 00:12:31
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -19,10 +19,11 @@ namespace robospace {
     /**
      * @brief RoboChain class
      *
+     * @tparam DOF degree of freedom
      * @tparam LINK_NUM link number of links in the chain
      * @tparam FP floating point type
      */
-    template <int LINK_NUM, typename FP = double>
+    template <int DOF, int LINK_NUM, typename FP = double>
     class RoboChain {
     public:
         RoboChain() = default;
@@ -32,6 +33,9 @@ namespace robospace {
         {
             if(LINK_NUM <= 0) {
                 throw std::invalid_argument("LINK_NUM must be greater than 0");
+            }
+            if(DOF > LINK_NUM) {
+                throw std::invalid_argument("DOF must be less than or equal to LINK_NUM");
             }
             if(links.size() != LINK_NUM) {
                 throw std::invalid_argument("links size must be equal to LINK_NUM");
@@ -139,14 +143,31 @@ namespace robospace {
         }
 
         /**
-         * @brief jacobian matrix
-         * @tparam M jacobian matrix row number
-         * @param q joint angle vector, [q1, q2, ..., qn]
-         * @return VecX<3, FP> jacobian matrix, [j1, j2, j3]
+         * @brief inverse kinematics
+         *
+         * @param p end effector position, [x, y, z, rx, ry, rz]
+         * @param eps tolerance, default is 1e-3
+         * @param max_iter maximum iteration number, default is 1000
+         * @param order euler angle order, default is "ZYX"
+         * @return VecX<LINK_NUM, FP> joint angle vector, [q1, q2, ..., qn]
          */
-        virtual MatX<DYNAMIC, LINK_NUM, FP> jacobian(const VecX<LINK_NUM, FP> &q)
+        virtual VecX<LINK_NUM, FP> ik(const CPt<FP> &p, FP eps = 1e-3, int max_iter = 1000, const std::string &order = "ZYX")
+        {
+            VecX<LINK_NUM, FP> q;
+            return q;
+        }
+
+        /**
+         * @brief jacobian matrix
+         * @tparam DOF dimension of the jacobian matrix
+         * @tparam LINK_NUM link number of the jacobian matrix
+         * @tparam FP floating point type
+         * @param q joint angle vector, [q1, q2, ..., qn]
+         * @return MatX<DOF, LINK_NUM, FP> jacobian matrix
+         */
+        virtual MatX<DOF, LINK_NUM, FP> jacobian(const VecX<LINK_NUM, FP> &q)
         {            
-            MatX<DYNAMIC, LINK_NUM, FP> jaco;
+            MatX<DOF, LINK_NUM, FP> jaco;
 
             return jaco;
         }

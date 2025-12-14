@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-12-12 13:54:40
- * Last Modified: 2025-12-12 15:52:26
+ * Last Modified: 2025-12-15 00:08:16
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -16,7 +16,7 @@
 
 namespace rbs = robospace;
 
-class XBot7 : public rbs::RoboChain<7> {
+class XBot7 : public rbs::RoboChain<6, 7> {
 public:
     XBot7() = default;
     XBot7(const std::string &name, const std::vector<rbs::RoboLink<double>> &links);
@@ -25,7 +25,11 @@ public:
 
     void init(const std::string &name, const std::vector<rbs::RoboLink<double>> &links);
 
-    rbs::MatX<rbs::DYNAMIC, 7, double> jacobian(const rbs::VecX<7, double> &q) override;
+    rbs::MatX<6, 7, double> jacobian(const rbs::VecX<7, double> &q) override;
+
+    rbs::VecX<7, double> ik(const rbs::CPt<double> &p, const std::string &order = "ZYX") override;
+
+    rbs::VecX<7, double> ik(const rbs::CPt<double> &p, double eps = 1e-3, int max_iter = 1000, const std::string &order = "ZYX") override;
 };
 
 /**
