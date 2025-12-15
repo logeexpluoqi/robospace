@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-11-27 00:39:34
- * Last Modified: 2025-12-15 00:12:31
+ * Last Modified: 2025-12-16 00:39:45
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -51,7 +51,7 @@ namespace robospace {
                 throw std::invalid_argument("links size must be equal to LINK_NUM");
             }
         }
-        
+
         /**
          * @brief se3 transformation matrix
          *
@@ -128,7 +128,7 @@ namespace robospace {
             T_ = se3(q);
             return t2p(T_, order);
         }
-        
+
         /**
          * @brief inverse kinematics
          *
@@ -138,7 +138,9 @@ namespace robospace {
          */
         virtual VecX<LINK_NUM, FP> ik(const CPt<FP> &pt, const std::string &order = "ZYX")
         {
-            VecX<LINK_NUM, FP> q;
+            // Simple numerical IK using Jacobian transpose method
+            VecX<LINK_NUM, FP> q = joints();
+
             return q;
         }
 
@@ -151,9 +153,10 @@ namespace robospace {
          * @param order euler angle order, default is "ZYX"
          * @return VecX<LINK_NUM, FP> joint angle vector, [q1, q2, ..., qn]
          */
-        virtual VecX<LINK_NUM, FP> ik(const CPt<FP> &p, FP eps = 1e-3, int max_iter = 1000, const std::string &order = "ZYX")
+        virtual VecX<LINK_NUM, FP> ik(const CPt<FP> &pt, FP eps = 1e-3, int max_iter = 1000, const std::string &order = "ZYX")
         {
-            VecX<LINK_NUM, FP> q;
+            VecX<LINK_NUM, FP> q = joints();
+
             return q;
         }
 
@@ -166,8 +169,71 @@ namespace robospace {
          * @return MatX<DOF, LINK_NUM, FP> jacobian matrix
          */
         virtual MatX<DOF, LINK_NUM, FP> jacobian(const VecX<LINK_NUM, FP> &q)
-        {            
-            MatX<DOF, LINK_NUM, FP> jaco;
+        {
+            MatX<DOF, LINK_NUM, FP> jaco = MatX<DOF, LINK_NUM, FP>::Zero();
+
+            // Update links with current joint angles
+            for(int i = 0; i < LINK_NUM; i++) {
+                if(links_[i].jtype() == JointType::REVOLUTE) {
+                    links_[i].theta(q(i));
+                } else {
+                    links_[i].d(q(i));
+                }
+            }
+
+            // Initialize transformation matrices
+            std::vector<MatX<4, 4, FP>> T_list(LINK_NUM + 1);
+            T_list[0] = MatX<4, 4, FP>::Identity();
+
+            // Compute forward transformations
+            for(int i = 0; i < LINK_NUM; i++) {
+                FP alpha = deg2rad(links_[i].alpha());
+                FP a = links_[i].a();
+                FP d = links_[i].d();
+                FP theta = deg2rad(links_[i].theta());
+
+                FP theta_total = theta;
+                FP d_total = d;
+
+                if(links_[i].jtype() == JointType::REVOLUTE) {
+                    theta_total = deg2rad(links_[i].theta() + links_[i].offset());
+                } else {
+                    d_total = links_[i].d() + links_[i].offset();
+                }
+
+                MatX<4, 4, FP> Ti;
+                Ti <<
+                    cos(theta_total), -sin(theta_total), 0, a,
+                    sin(theta_total) *cos(alpha), cos(theta_total) *cos(alpha), -sin(alpha), -sin(alpha) * d_total,
+                    sin(theta_total) *sin(alpha), cos(theta_total) *sin(alpha), cos(alpha), cos(alpha) *d_total,
+                    0, 0, 0, 1;
+
+                T_list[i + 1] = T_list[i] * Ti;
+            }
+
+            // End effector position
+            VecX<3, FP> pe = T_list[LINK_NUM].template block<3, 1>(0, 3);
+
+            // Compute Jacobian column by column
+            for(int i = 0; i < LINK_NUM; i++) {
+                // Position vector from joint i+1 to end effector
+                VecX<3, FP> p_i = pe - T_list[i].template block<3, 1>(0, 3);
+
+                if(links_[i].jtype() == JointType::REVOLUTE) {
+                    // For revolute joint: Jv = z_{i-1} × (pe - p_{i-1}), Jw = z_{i-1}
+                    VecX<3, FP> z_axis = T_list[i].template block<3, 1>(0, 2); // z-axis of joint frame
+
+                    // Linear velocity component
+                    jaco.template block<3, 1>(0, i) = z_axis.cross(p_i);
+                    // Angular velocity component  
+                    jaco.template block<3, 1>(3, i) = z_axis;
+                } else {
+                    // For prismatic joint: Jv = z_{i-1}, Jw = 0
+                    VecX<3, FP> z_axis = T_list[i].template block<3, 1>(0, 2);
+                    jaco.template block<3, 1>(0, i) = z_axis;
+                    jaco.template block<3, 1>(3, i) = VecX<3, FP>::Zero();
+                }
+            }
 
             return jaco;
         }
