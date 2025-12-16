@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-11-27 00:39:34
- * Last Modified: 2025-12-16 00:39:45
+ * Last Modified: 2025-12-17 00:41:26
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -182,8 +182,8 @@ namespace robospace {
             }
 
             // Initialize transformation matrices
-            std::vector<MatX<4, 4, FP>> T_list(LINK_NUM + 1);
-            T_list[0] = MatX<4, 4, FP>::Identity();
+            std::vector<MatX<4, 4, FP>> Ti_N(LINK_NUM);
+            Ti_N[0] = MatX<4, 4, FP>::Identity();
 
             // Compute forward transformations
             for(int i = 0; i < LINK_NUM; i++) {
@@ -192,45 +192,40 @@ namespace robospace {
                 FP d = links_[i].d();
                 FP theta = deg2rad(links_[i].theta());
 
-                FP theta_total = theta;
-                FP d_total = d;
-
                 if(links_[i].jtype() == JointType::REVOLUTE) {
-                    theta_total = deg2rad(links_[i].theta() + links_[i].offset());
+                    theta = theta + deg2rad(links_[i].offset());
                 } else {
-                    d_total = links_[i].d() + links_[i].offset();
+                    d = d + links_[i].offset();
                 }
 
                 MatX<4, 4, FP> Ti;
                 Ti <<
-                    cos(theta_total), -sin(theta_total), 0, a,
-                    sin(theta_total) *cos(alpha), cos(theta_total) *cos(alpha), -sin(alpha), -sin(alpha) * d_total,
-                    sin(theta_total) *sin(alpha), cos(theta_total) *sin(alpha), cos(alpha), cos(alpha) *d_total,
+                    cos(theta), -sin(theta), 0, a,
+                    sin(theta) *cos(alpha), cos(theta) *cos(alpha), -sin(alpha), -sin(alpha) * d,
+                    sin(theta) *sin(alpha), cos(theta) *sin(alpha), cos(alpha), cos(alpha) * d,
                     0, 0, 0, 1;
 
-                T_list[i + 1] = T_list[i] * Ti;
+                Ti_N[i + 1] = Ti_N[i] * Ti;
             }
 
             // End effector position
-            VecX<3, FP> pe = T_list[LINK_NUM].template block<3, 1>(0, 3);
+            VecX<3, FP> pe = Ti_N[LINK_NUM].template block<3, 1>(0, 3);
 
             // Compute Jacobian column by column
             for(int i = 0; i < LINK_NUM; i++) {
                 // Position vector from joint i+1 to end effector
-                VecX<3, FP> p_i = pe - T_list[i].template block<3, 1>(0, 3);
+                VecX<3, FP> p_i = pe - Ti_N[i].template block<3, 1>(0, 3);
+                VecX<3, FP> zi = Ti_N[i].template block<3, 1>(0, 2);
 
                 if(links_[i].jtype() == JointType::REVOLUTE) {
                     // For revolute joint: Jv = z_{i-1} × (pe - p_{i-1}), Jw = z_{i-1}
-                    VecX<3, FP> z_axis = T_list[i].template block<3, 1>(0, 2); // z-axis of joint frame
-
                     // Linear velocity component
-                    jaco.template block<3, 1>(0, i) = z_axis.cross(p_i);
+                    jaco.template block<3, 1>(0, i) = zi.cross(p_i);
                     // Angular velocity component  
-                    jaco.template block<3, 1>(3, i) = z_axis;
+                    jaco.template block<3, 1>(3, i) = zi;
                 } else {
                     // For prismatic joint: Jv = z_{i-1}, Jw = 0
-                    VecX<3, FP> z_axis = T_list[i].template block<3, 1>(0, 2);
-                    jaco.template block<3, 1>(0, i) = z_axis;
+                    jaco.template block<3, 1>(0, i) = zi;
                     jaco.template block<3, 1>(3, i) = VecX<3, FP>::Zero();
                 }
             }
