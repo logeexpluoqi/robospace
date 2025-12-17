@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-11-27 00:39:34
- * Last Modified: 2025-12-18 01:05:31
+ * Last Modified: 2025-12-18 01:10:27
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -316,6 +316,21 @@ namespace robospace {
             return jaco;
         }
 
+        /**
+         * @brief set joint angles
+         *
+         * @param q joint angle vector, [q1, q2, ..., qn]
+         */
+        void joints(const VecX<LINK_NUM, FP> &q)
+        {
+            for(int i = 0; i < LINK_NUM; i++) {
+                if(links_[i].jtype() == JointType::REVOLUTE) {
+                    links_[i].theta(q(i));
+                } else {
+                    links_[i].d(q(i));
+                }
+            }
+        }
 
         /**
          * @brief joint angle vector
@@ -333,6 +348,18 @@ namespace robospace {
                 }
             }
             return q;
+        }
+
+        /**
+         * @brief set joint offsets
+         *
+         * @param offset joint offset vector, [o1, o2, ..., on]
+         */
+        void offsets(const VecX<LINK_NUM, FP> &offset)
+        {
+            for(int i = 0; i < LINK_NUM; i++) {
+                    links_[i].offset(offset(i));
+            }
         }
 
         /**
