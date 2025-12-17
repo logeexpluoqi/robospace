@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-11-27 00:39:34
- * Last Modified: 2025-12-17 00:41:26
+ * Last Modified: 2025-12-17 15:01:5
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -182,8 +182,8 @@ namespace robospace {
             }
 
             // Initialize transformation matrices
-            std::vector<MatX<4, 4, FP>> Ti_N(LINK_NUM);
-            Ti_N[0] = MatX<4, 4, FP>::Identity();
+            MatX<4, 4, FP> T0_i[LINK_NUM + 1];
+            T0_i[0] = MatX<4, 4, FP>::Identity();
 
             // Compute forward transformations
             for(int i = 0; i < LINK_NUM; i++) {
@@ -202,29 +202,37 @@ namespace robospace {
                 Ti <<
                     cos(theta), -sin(theta), 0, a,
                     sin(theta) *cos(alpha), cos(theta) *cos(alpha), -sin(alpha), -sin(alpha) * d,
-                    sin(theta) *sin(alpha), cos(theta) *sin(alpha), cos(alpha), cos(alpha) * d,
+                    sin(theta) *sin(alpha), cos(theta) *sin(alpha), cos(alpha), cos(alpha) *d,
                     0, 0, 0, 1;
 
-                Ti_N[i + 1] = Ti_N[i] * Ti;
+                T0_i[i + 1] = T0_i[i] * Ti;
             }
 
             // End effector position
-            VecX<3, FP> pe = Ti_N[LINK_NUM].template block<3, 1>(0, 3);
+            VecX<3, FP> pe = T0_i[LINK_NUM].template block<3, 1>(0, 3);
 
-            // Compute Jacobian column by column
+            MatX<4, 4, FP> T0_i_modified[LINK_NUM];
             for(int i = 0; i < LINK_NUM; i++) {
-                // Position vector from joint i+1 to end effector
-                VecX<3, FP> p_i = pe - Ti_N[i].template block<3, 1>(0, 3);
-                VecX<3, FP> zi = Ti_N[i].template block<3, 1>(0, 2);
+                FP alpha = deg2rad(links_[i].alpha());
+                MatX<4, 4, FP> Rotx_alpha;
+                Rotx_alpha <<
+                    1, 0, 0, 0,
+                    0, cos(alpha), -sin(alpha), 0,
+                    0, sin(alpha), cos(alpha), 0,
+                    0, 0, 0, 1;
+
+                T0_i_modified[i] = T0_i[i] * Rotx_alpha;
+            }
+
+            for(int i = 0; i < LINK_NUM; i++) {
+                VecX<3, FP> p_i = T0_i[i].template block<3, 1>(0, 3);
+
+                VecX<3, FP> zi = T0_i_modified[i].template block<3, 1>(0, 2);
 
                 if(links_[i].jtype() == JointType::REVOLUTE) {
-                    // For revolute joint: Jv = z_{i-1} × (pe - p_{i-1}), Jw = z_{i-1}
-                    // Linear velocity component
-                    jaco.template block<3, 1>(0, i) = zi.cross(p_i);
-                    // Angular velocity component  
+                    jaco.template block<3, 1>(0, i) = zi.cross(pe - p_i);
                     jaco.template block<3, 1>(3, i) = zi;
                 } else {
-                    // For prismatic joint: Jv = z_{i-1}, Jw = 0
                     jaco.template block<3, 1>(0, i) = zi;
                     jaco.template block<3, 1>(3, i) = VecX<3, FP>::Zero();
                 }
