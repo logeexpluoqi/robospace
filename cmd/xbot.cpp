@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-12-12 14:40:8
- * Last Modified: 2025-12-17 00:35:9
+ * Last Modified: 2025-12-18 00:58:55
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -20,12 +20,6 @@ namespace rbs = robospace;
 static int args_tform(int argc, char **argv)
 {
     std::cout << "tform: \r\n" << xbot.se3() << std::endl;
-    return 0;
-}
-
-static int args_jacob(int argc, char **argv)
-{
-    std::cout << "jacob: \r\n" << xbot.jacobian(xbot.joints()) << std::endl;
     return 0;
 }
 
@@ -80,7 +74,6 @@ static int args_ve2vq(int argc, char **argv)
 
 static QShell::ArgsTable table[] = {
     {"tform", args_tform, "Transformation Matrix"},
-    {"jacob", args_jacob, "Jacobian Matrix"},
     {"vq2ve", args_vq2ve, "[<vq1, ..., vqn>], [<qn> <vqn>], joint space velocity to euclidean space velocity"},
     {"ve2vq", args_ve2vq, "[<ve1, ..., ven>], [<qn> <ven>], euclidean space velocity to joint space velocity"},
 };
