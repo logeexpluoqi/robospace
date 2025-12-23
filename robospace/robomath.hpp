@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-12-05 00:43:23
- * Last Modified: 2025-12-12 13:42:32
+ * Last Modified: 2025-12-23 18:03:25
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -22,7 +22,19 @@ namespace robospace {
      * @return T Radian
      */
     template<typename T = double>
-    T deg2rad(T deg)
+    T deg2rad(const T deg)
+    {
+        return deg * M_PI / 180.0;
+    }
+    
+    /**
+     * @brief Convert a degree vector to a radian vector
+     *
+     * @param deg Degree vector
+     * @return VecX<DYNAMIC, T> Radian vector
+     */
+    template<typename T = double>
+    VecX<DYNAMIC, T> deg2rad(const VecX<DYNAMIC, T> &deg)
     {
         return deg * M_PI / 180.0;
     }
@@ -35,6 +47,18 @@ namespace robospace {
      */
     template<typename T = double>
     T rad2deg(T rad)
+    {
+        return rad * 180.0 / M_PI;
+    }
+
+    /**
+     * @brief Convert a radian vector to a degree vector
+     *
+     * @param rad Radian vector
+     * @return VecX<DYNAMIC, T> Degree vector
+     */
+    template<typename T = double>
+    VecX<DYNAMIC, T> rad2deg(const VecX<DYNAMIC, T> &rad)
     {
         return rad * 180.0 / M_PI;
     }

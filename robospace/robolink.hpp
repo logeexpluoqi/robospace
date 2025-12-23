@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-11-27 00:39:17
- * Last Modified: 2025-12-12 14:02:13
+ * Last Modified: 2025-12-23 18:29:28
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -12,6 +12,7 @@
 
 #include <string>
 #include "robotype.h"
+#include "robomath.hpp"
 
 namespace robospace {
 
@@ -48,19 +49,33 @@ namespace robospace {
             FP offset,
             VecX<2, FP> qlim,
             JointType type) :
-            name_(name), theta_(theta), d_(d), a_(a), alpha_(alpha), offset_(offset), jtype_(type), qlim_(qlim)
+            name_(name), d_(d), a_(a), jtype_(type)
         {
+            theta_ = deg2rad(theta);
+            alpha_ = deg2rad(alpha);
+            if (type == JointType::REVOLUTE) {
+                offset_ = deg2rad(offset);
+                qlim_ = VecX<2, FP>(deg2rad(qlim));
+            } else {
+                offset_ = offset;
+                qlim_ = qlim;
+            }
         }
 
         void create(const char *name, FP alpha, FP a, FP d, FP theta, FP offset, VecX<2, FP> qlim, JointType type)
         {
             name_ = name;
-            theta_ = theta;
+            theta_ = deg2rad(theta);
             d_ = d;
             a_ = a;
-            alpha_ = alpha;
-            offset_ = offset;
-            qlim_ = qlim;
+            alpha_ = deg2rad(alpha);
+            if (type == JointType::REVOLUTE) {
+                offset_ = deg2rad(offset);
+                qlim_ = VecX<2, FP>(deg2rad(qlim));
+            } else {
+                offset_ = offset;
+                qlim_ = qlim;
+            }
             jtype_ = type;
         }
 
@@ -77,8 +92,8 @@ namespace robospace {
     public:
         std::string name() const { return name_; }
 
-        FP theta() const { return theta_; }
-        void theta(FP theta) { theta_ = theta; }
+        FP theta() const { return rad2deg<FP>(theta_); }
+        void theta(FP theta) { theta_ = deg2rad<FP>(theta); }
 
         FP d() const { return d_; }
         void d(FP d) { d_ = d; }
@@ -86,14 +101,14 @@ namespace robospace {
         FP a() const { return a_; }
         void a(FP a) { a_ = a; }
 
-        FP alpha() const { return alpha_; }
-        void alpha(FP alpha) { alpha_ = alpha; }
+        FP alpha() const { return rad2deg<FP>(alpha_); }
+        void alpha(FP alpha) { alpha_ = deg2rad<FP>(alpha); }
 
-        FP offset() const { return offset_; }
-        void offset(FP offset) { offset_ = offset; }
+        FP offset() const { return (jtype_ == JointType::REVOLUTE) ? rad2deg<FP>(offset_) : offset_; }
+        void offset(FP offset) { offset_ = (jtype_ == JointType::REVOLUTE) ? deg2rad<FP>(offset) : offset; }
 
-        VecX<2, FP> qlim() const { return qlim_; }
-        void qlim(VecX<2, FP> qlim) { qlim_ = qlim; }
+        VecX<2, FP> qlim() const { return (jtype_ == JointType::REVOLUTE) ? VecX<2, FP>(rad2deg<FP>(qlim_)) : qlim_; }
+        void qlim(VecX<2, FP> qlim) { qlim_ = (jtype_ == JointType::REVOLUTE) ? VecX<2, FP>(deg2rad<FP>(qlim)) : qlim; }
         
         JointType jtype() const { return jtype_; }
         void jtype(JointType type) { jtype_ = type; }

@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-11-27 00:39:34
- * Last Modified: 2025-12-18 01:10:27
+ * Last Modified: 2025-12-23 18:26:20
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -70,12 +70,12 @@ namespace robospace {
             MatX<4, 4, FP> T = MatX<4, 4, FP>::Identity();
             MatX<4, 4, FP> Ti_i1;
             for(auto &link : links_) {
-                FP alpha = deg2rad(link.alpha()), a = link.a(), d = link.d(), theta = deg2rad(link.theta());
+                FP alpha = link.alpha(), a = link.a(), d = link.d(), theta = link.theta();
 
                 if(link.jtype() == JointType::REVOLUTE) {
-                    theta = deg2rad(link.theta() + link.offset());
+                    theta += link.theta() + link.offset();
                 } else {
-                    d = link.d() + link.offset();
+                    d += link.d() + link.offset();
                 }
 
                 FP st = sin(theta), ct = cos(theta);
@@ -173,7 +173,7 @@ namespace robospace {
          */
         virtual MatX<DOF, LINK_NUM, FP> jacobian(const VecX<LINK_NUM, FP> &q)
         {
-            MatX<DOF, LINK_NUM, FP> jaco = MatX<DOF, LINK_NUM, FP>::Zero();
+            MatX<DOF, LINK_NUM, FP> jacob = MatX<DOF, LINK_NUM, FP>::Zero();
 
             // Update links with current joint angles
             for(int i = 0; i < LINK_NUM; i++) {
@@ -190,13 +190,13 @@ namespace robospace {
 
             // Compute forward transformations
             for(int i = 0; i < LINK_NUM; i++) {
-                FP alpha = deg2rad(links_[i].alpha());
+                FP alpha = links_[i].alpha();
                 FP a = links_[i].a();
                 FP d = links_[i].d();
-                FP theta = deg2rad(links_[i].theta());
+                FP theta = links_[i].theta();
 
                 if(links_[i].jtype() == JointType::REVOLUTE) {
-                    theta += deg2rad(links_[i].offset());
+                    theta += links_[i].offset();
                 } else {
                     d += links_[i].offset();
                 }
@@ -218,7 +218,7 @@ namespace robospace {
 
             // Compute Jacobian
             for(int i = 0; i < LINK_NUM; i++) {
-                FP alpha = deg2rad(links_[i].alpha());
+                FP alpha = links_[i].alpha();
                 // Rotation matrix for each link
                 MatX<4, 4, FP> rotx_alpha;
                 rotx_alpha << 1, 0, 0, 0,
@@ -232,20 +232,20 @@ namespace robospace {
                 VecX<3, FP> zi = T_md.template block<3, 1>(0, 2);
 
                 if(links_[i].jtype() == JointType::REVOLUTE) {
-                    jaco.template block<3, 1>(0, i) = zi.cross(pe - p_i);
-                    jaco.template block<3, 1>(3, i) = zi;
+                    jacob.template block<3, 1>(0, i) = zi.cross(pe - p_i);
+                    jacob.template block<3, 1>(3, i) = zi;
                 } else {
-                    jaco.template block<3, 1>(0, i) = zi;
-                    jaco.template block<3, 1>(3, i) = VecX<3, FP>::Zero();
+                    jacob.template block<3, 1>(0, i) = zi;
+                    jacob.template block<3, 1>(3, i) = VecX<3, FP>::Zero();
                 }
             }
 
-            return jaco;
+            return jacob;
         }
 
-        virtual MatX<DOF, LINK_NUM, FP> jacofk(const VecX<LINK_NUM, FP> &q)
+        virtual MatX<DOF, LINK_NUM, FP> jacobfk(const VecX<LINK_NUM, FP> &q)
         {
-            MatX<DOF, LINK_NUM, FP> jaco = MatX<DOF, LINK_NUM, FP>::Zero();
+            MatX<DOF, LINK_NUM, FP> jacob = MatX<DOF, LINK_NUM, FP>::Zero();
 
             // Update links with current joint angles
             for(int i = 0; i < LINK_NUM; i++) {
@@ -262,13 +262,13 @@ namespace robospace {
 
             // Compute forward transformations
             for(int i = 0; i < LINK_NUM; i++) {
-                FP alpha = deg2rad(links_[i].alpha());
+                FP alpha = links_[i].alpha();
                 FP a = links_[i].a();
                 FP d = links_[i].d();
-                FP theta = deg2rad(links_[i].theta());
+                FP theta = links_[i].theta();
 
                 if(links_[i].jtype() == JointType::REVOLUTE) {
-                    theta += deg2rad(links_[i].offset());
+                    theta += links_[i].offset();
                 } else {
                     d += links_[i].offset();
                 }
@@ -290,7 +290,7 @@ namespace robospace {
 
             // Compute Jacobian
             for(int i = 0; i < LINK_NUM; i++) {
-                FP alpha = deg2rad(links_[i].alpha());
+                FP alpha = links_[i].alpha();
                 // Rotation matrix for each link
                 MatX<4, 4, FP> rotx_alpha;
                 rotx_alpha << 1, 0, 0, 0,
@@ -304,16 +304,16 @@ namespace robospace {
                 VecX<3, FP> zi = T_md.template block<3, 1>(0, 2);
 
                 if(links_[i].jtype() == JointType::REVOLUTE) {
-                    jaco.template block<3, 1>(0, i) = zi.cross(pe - p_i);
-                    jaco.template block<3, 1>(3, i) = zi;
+                    jacob.template block<3, 1>(0, i) = zi.cross(pe - p_i);
+                    jacob.template block<3, 1>(3, i) = zi;
                 } else {
-                    jaco.template block<3, 1>(0, i) = zi;
-                    jaco.template block<3, 1>(3, i) = VecX<3, FP>::Zero();
+                    jacob.template block<3, 1>(0, i) = zi;
+                    jacob.template block<3, 1>(3, i) = VecX<3, FP>::Zero();
                 }
             }
             T_ = T0_i[LINK_NUM];
 
-            return jaco;
+            return jacob;
         }
 
         /**
