@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-12-05 00:43:23
- * Last Modified: 2025-12-23 18:03:25
+ * Last Modified: 2025-12-23 23:07:35
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -70,26 +70,29 @@ namespace robospace {
      * @param order Euler angle order, default is "ZYX"
      * @return VecX<3, T> Euler angle vector, [rx, ry, rz]
      */
-    template<typename T = double>
+    template<typename T = double, AngleUnit UNIT = AngleUnit::DEG>
     VecX<3, T> rot2eul(const MatX<3, 3, T> &R, const std::string &order = "ZYX")
     {
         VecX<3, T> eul;
         if(order == "ZYX") {
-            eul = rad2deg(R.canonicalEulerAngles(2, 1, 0)); // Z-Y-X
+            eul = R.canonicalEulerAngles(2, 1, 0); // Z-Y-X
         } else if(order == "XYZ") {
-            eul = rad2deg(R.canonicalEulerAngles(0, 1, 2)); // Z-Y-X
+            eul = R.canonicalEulerAngles(0, 1, 2); // Z-Y-X
         } else if(order == "YXZ") {
-            eul = rad2deg(R.canonicalEulerAngles(1, 2, 0)); // Y-Z-X
+            eul = R.canonicalEulerAngles(1, 2, 0); // Y-Z-X
         } else if(order == "YZX") {
-            eul = rad2deg(R.canonicalEulerAngles(1, 0, 2)); // Y-X-Z
+            eul = R.canonicalEulerAngles(1, 0, 2); // Y-X-Z
         } else if(order == "XZY") {
-            eul = rad2deg(R.canonicalEulerAngles(0, 2, 1)); // X-Z-Y
+            eul = R.canonicalEulerAngles(0, 2, 1); // X-Z-Y
         } else if(order == "ZXY") {
-            eul = rad2deg(R.canonicalEulerAngles(2, 0, 1)); // Z-X-Y
+            eul = R.canonicalEulerAngles(2, 0, 1); // Z-X-Y
         } else if(order == "ZYZ") {
-            eul = rad2deg(R.canonicalEulerAngles(2, 1, 2)); // Z-Y-Z
+            eul = R.canonicalEulerAngles(2, 1, 2); // Z-Y-Z
         } else {
             throw std::runtime_error("Invalid euler angle order");
+        }
+        if(UNIT == AngleUnit::DEG) {
+            eul = rad2deg(eul);
         }
         return eul;
     }
@@ -101,10 +104,12 @@ namespace robospace {
      * @param order Euler angle order, default is "ZYX"
      * @return MatX<3, 3, T> Rotation matrix
      */
-    template<typename T = double>
+    template<typename T = double, AngleUnit UNIT = AngleUnit::DEG>
     MatX<3, 3, T> eul2rot(const VecX<3, T> &eul, const std::string &order = "ZYX")
     {
-        eul = rad2deg(eul);
+        if(UNIT == AngleUnit::DEG) {
+            eul = deg2rad(eul);
+        }
         MatX<3, 3, T> R = MatX<3, 3, T>::Identity();
         if(order == "ZYX") {
             R =
@@ -154,12 +159,12 @@ namespace robospace {
      * @param order Euler angle order, default is "ZYX"
      * @return VecX<6, T> Pose vector, [x, y, z, rx, ry, rz]
      */
-    template<typename T = double>
+    template<typename T = double, AngleUnit UNIT = AngleUnit::DEG>
     VecX<6, T> t2p(const MatX<4, 4, T> &tform, const std::string &order = "ZYX")
     {
         VecX<6, T> p;
         p.template block<3, 1>(0, 0) = tform.template block<3, 1>(0, 3);
-        p.template block<3, 1>(3, 0) = rot2eul<T>(tform.template block<3, 3>(0, 0), order);
+        p.template block<3, 1>(3, 0) = rot2eul<T, UNIT>(tform.template block<3, 3>(0, 0), order);
         return p;
     }
 
@@ -169,11 +174,11 @@ namespace robospace {
      * @param p Pose vector, [x, y, z, rx, ry, rz]
      * @return MatX<4, 4, T> Transformation matrix
      */
-    template<typename T = double>
+    template<typename T = double, AngleUnit UNIT = AngleUnit::DEG>
     MatX<4, 4, T> p2t(const VecX<6, T> &p, const std::string &order = "ZYX")
     {
         MatX<4, 4, T> tform;
-        tform.template block<3, 3>(0, 0) = eul2rot<T>(p.template block<3, 1>(3, 0), order);
+        tform.template block<3, 3>(0, 0) = eul2rot<T, UNIT>(p.template block<3, 1>(3, 0), order);
         tform.template block<3, 1>(0, 3) = p.template block<3, 1>(0, 0);
         tform(3, 3) = 1.0;
         return tform;

@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-12-12 13:54:40
- * Last Modified: 2025-12-16 00:32:48
+ * Last Modified: 2025-12-23 22:58:40
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -16,7 +16,7 @@
 
 namespace rbs = robospace;
 
-class XBot7 : public rbs::RoboChain<6, 7> {
+class XBot7 : public rbs::RoboChain<6, 7, double, rbs::AngleUnit::DEG> {
 public:
     XBot7() = default;
     XBot7(const std::string &name, const std::vector<rbs::RoboLink<double>> &links);

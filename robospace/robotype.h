@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-12-04 23:31:36
- * Last Modified: 2025-12-12 00:52:15
+ * Last Modified: 2025-12-23 22:12:27
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -14,6 +14,11 @@
 #include <Eigen/Geometry>
 
 namespace robospace {
+    enum class AngleUnit {
+        DEG,
+        RAD
+    };
+
     using namespace Eigen;
 
     const int DYNAMIC = -1; // dynamic dimension

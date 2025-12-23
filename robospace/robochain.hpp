@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-11-27 00:39:34
- * Last Modified: 2025-12-23 18:26:20
+ * Last Modified: 2025-12-23 23:11:0
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -23,7 +23,7 @@ namespace robospace {
      * @tparam LINK_NUM link number of links in the chain
      * @tparam FP floating point type
      */
-    template <int DOF, int LINK_NUM, typename FP = double>
+    template <int DOF, int LINK_NUM, typename FP = double, AngleUnit UNIT = AngleUnit::DEG>
     class RoboChain {
     public:
         RoboChain() = default;
@@ -62,7 +62,7 @@ namespace robospace {
         {
             for(int i = 0; i < LINK_NUM; i++) {
                 if(links_[i].jtype() == JointType::REVOLUTE) {
-                    links_[i].theta(q(i));
+                    links_[i].theta(q(i), UNIT);
                 } else {
                     links_[i].d(q(i));
                 }
@@ -70,12 +70,12 @@ namespace robospace {
             MatX<4, 4, FP> T = MatX<4, 4, FP>::Identity();
             MatX<4, 4, FP> Ti_i1;
             for(auto &link : links_) {
-                FP alpha = link.alpha(), a = link.a(), d = link.d(), theta = link.theta();
+                FP alpha = link.alpha(AngleUnit::RAD), a = link.a(), d = link.d(), theta = link.theta(AngleUnit::RAD);
 
                 if(link.jtype() == JointType::REVOLUTE) {
-                    theta += link.theta() + link.offset();
+                    theta += link.offset(AngleUnit::RAD);
                 } else {
-                    d += link.d() + link.offset();
+                    d += link.offset();
                 }
 
                 FP st = sin(theta), ct = cos(theta);
@@ -178,7 +178,7 @@ namespace robospace {
             // Update links with current joint angles
             for(int i = 0; i < LINK_NUM; i++) {
                 if(links_[i].jtype() == JointType::REVOLUTE) {
-                    links_[i].theta(q(i));
+                    links_[i].theta(q(i), UNIT);
                 } else {
                     links_[i].d(q(i));
                 }
@@ -190,13 +190,13 @@ namespace robospace {
 
             // Compute forward transformations
             for(int i = 0; i < LINK_NUM; i++) {
-                FP alpha = links_[i].alpha();
+                FP alpha = links_[i].alpha(AngleUnit::RAD);
                 FP a = links_[i].a();
                 FP d = links_[i].d();
-                FP theta = links_[i].theta();
+                FP theta = links_[i].theta(AngleUnit::RAD);
 
                 if(links_[i].jtype() == JointType::REVOLUTE) {
-                    theta += links_[i].offset();
+                    theta += links_[i].offset(AngleUnit::RAD);
                 } else {
                     d += links_[i].offset();
                 }
@@ -218,7 +218,7 @@ namespace robospace {
 
             // Compute Jacobian
             for(int i = 0; i < LINK_NUM; i++) {
-                FP alpha = links_[i].alpha();
+                FP alpha = links_[i].alpha(AngleUnit::RAD);
                 // Rotation matrix for each link
                 MatX<4, 4, FP> rotx_alpha;
                 rotx_alpha << 1, 0, 0, 0,
@@ -246,11 +246,10 @@ namespace robospace {
         virtual MatX<DOF, LINK_NUM, FP> jacobfk(const VecX<LINK_NUM, FP> &q)
         {
             MatX<DOF, LINK_NUM, FP> jacob = MatX<DOF, LINK_NUM, FP>::Zero();
-
             // Update links with current joint angles
             for(int i = 0; i < LINK_NUM; i++) {
                 if(links_[i].jtype() == JointType::REVOLUTE) {
-                    links_[i].theta(q(i));
+                    links_[i].theta(q(i), UNIT);
                 } else {
                     links_[i].d(q(i));
                 }
@@ -262,13 +261,13 @@ namespace robospace {
 
             // Compute forward transformations
             for(int i = 0; i < LINK_NUM; i++) {
-                FP alpha = links_[i].alpha();
+                FP alpha = links_[i].alpha(AngleUnit::RAD);
                 FP a = links_[i].a();
                 FP d = links_[i].d();
-                FP theta = links_[i].theta();
+                FP theta = links_[i].theta(AngleUnit::RAD);
 
                 if(links_[i].jtype() == JointType::REVOLUTE) {
-                    theta += links_[i].offset();
+                    theta += links_[i].offset(AngleUnit::RAD);
                 } else {
                     d += links_[i].offset();
                 }
@@ -290,7 +289,7 @@ namespace robospace {
 
             // Compute Jacobian
             for(int i = 0; i < LINK_NUM; i++) {
-                FP alpha = links_[i].alpha();
+                FP alpha = links_[i].alpha(AngleUnit::RAD);
                 // Rotation matrix for each link
                 MatX<4, 4, FP> rotx_alpha;
                 rotx_alpha << 1, 0, 0, 0,
@@ -325,7 +324,7 @@ namespace robospace {
         {
             for(int i = 0; i < LINK_NUM; i++) {
                 if(links_[i].jtype() == JointType::REVOLUTE) {
-                    links_[i].theta(q(i));
+                    links_[i].theta(q(i), UNIT);
                 } else {
                     links_[i].d(q(i));
                 }
@@ -335,6 +334,7 @@ namespace robospace {
         /**
          * @brief joint angle vector
          *
+         * @param unit angle unit, default is DEG
          * @return JPt<LINK_NUM, FP> joint angle vector, [q1, q2, ..., qn]
          */
         JPt<LINK_NUM, FP> joints() const
@@ -342,7 +342,7 @@ namespace robospace {
             JPt<LINK_NUM, FP> q;
             for(int i = 0; i < LINK_NUM; i++) {
                 if(links_[i].jtype() == JointType::REVOLUTE) {
-                    q(i) = links_[i].theta();
+                    q(i) = links_[i].theta(UNIT);
                 } else {
                     q(i) = links_[i].d();
                 }
@@ -358,32 +358,33 @@ namespace robospace {
         void offsets(const VecX<LINK_NUM, FP> &offset)
         {
             for(int i = 0; i < LINK_NUM; i++) {
-                    links_[i].offset(offset(i));
+                links_[i].offset(offset(i), UNIT);
             }
         }
 
         /**
          * @brief joint offset vector
          *
+         * @param unit angle unit, default is DEG
          * @return VecX<LINK_NUM, FP> joint offset vector, [o1, o2, ..., on]
          */
         VecX<LINK_NUM, FP> offsets() const
         {
             VecX<LINK_NUM, FP> offset;
             for(int i = 0; i < LINK_NUM; i++) {
-                offset(i) = links_[i].offset();
+                offset(i) = links_[i].offset(UNIT);
             }
             return offset;
         }
 
     private:
         std::string name_;
-        std::vector<RoboLink<FP>> links_;
+        std::vector<RoboLink<FP, UNIT>> links_;
         MatX<4, 4, FP> T_ = MatX<4, 4, FP>::Identity();
 
     public:
         const std::string &name() const { return name_; }
-        const std::vector<RoboLink<FP>> &links() const { return links_; }
+        const std::vector<RoboLink<FP, UNIT>> &links() const { return links_; }
         const MatX<4, 4, FP> &se3() const { return T_; }
     };
 
