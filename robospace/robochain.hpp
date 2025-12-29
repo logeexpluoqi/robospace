@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-11-27 00:39:34
- * Last Modified: 2025-12-23 23:11:0
+ * Last Modified: 2025-12-29 16:38:22
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -108,18 +108,6 @@ namespace robospace {
         }
 
         /**
-         * @brief se3 transformation matrix
-         *
-         * @param pose pose vector, [x, y, z, rx, ry, rz]
-         * @param order euler angle order, default is "ZYX"
-         * @return MatX<4, 4, FP> transformation matrix
-         */
-        MatX<4, 4, FP> se3(const VecX<6, FP> &pose, const std::string &order = "ZYX")
-        {
-            return se3(pose.template block<3, 1>(0, 0), pose.template block<3, 1>(3, 0), order);
-        }
-
-        /**
          * Forward kinematics
          * @param q joint angle vector, [q1, q2, ..., qn]
          * @param order euler angle order, default is "ZYX"
@@ -135,28 +123,13 @@ namespace robospace {
         /**
          * @brief inverse kinematics
          *
-         * @param pt end effector position, [x, y, z, rx, ry, rz]
-         * @param order euler angle order, default is "ZYX"
-         * @return VecX<LINK_NUM, FP> joint angle vector, [q1, q2, ..., qn]
-         */
-        virtual VecX<LINK_NUM, FP> ik(const CPt<FP> &pt, const std::string &order = "ZYX")
-        {
-            // Simple numerical IK using Jacobian transpose method
-            VecX<LINK_NUM, FP> q = joints();
-
-            return q;
-        }
-
-        /**
-         * @brief inverse kinematics
-         *
          * @param p end effector position, [x, y, z, rx, ry, rz]
          * @param eps tolerance, default is 1e-3
          * @param max_iter maximum iteration number, default is 1000
          * @param order euler angle order, default is "ZYX"
          * @return VecX<LINK_NUM, FP> joint angle vector, [q1, q2, ..., qn]
          */
-        virtual VecX<LINK_NUM, FP> ik(const CPt<FP> &pt, FP eps = 1e-3, int max_iter = 1000, const std::string &order = "ZYX")
+        virtual VecX<LINK_NUM, FP> ik(const CPt<FP> &pt, const std::string &order = "ZYX", FP eps = 1e-3, int max_iter = 1000)
         {
             VecX<LINK_NUM, FP> q = joints();
 
