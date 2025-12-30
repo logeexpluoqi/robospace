@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-11-27 00:39:34
- * Last Modified: 2025-12-29 16:38:22
+ * Last Modified: 2025-12-30 16:38:52
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -117,7 +117,7 @@ namespace robospace {
         virtual CPt<FP> fk(const VecX<LINK_NUM, FP> &q, const std::string &order = "ZYX")
         {
             T_ = se3(q);
-            return t2p(T_, order);
+            return tform2vec(T_, order);
         }
 
         /**

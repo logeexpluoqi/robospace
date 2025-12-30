@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-12-18 00:53:24
- * Last Modified: 2025-12-23 18:28:8
+ * Last Modified: 2025-12-30 16:38:52
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -58,7 +58,7 @@ static int cmd_jacofk(int argc, char **argv)
         auto jaco = xbot.jacobfk(q);
         std::cout << "jaco: \r\n" << jaco << std::endl;
         auto T = xbot.se3();
-        auto pose = rbs::t2p(T);
+        auto pose = rbs::tform2vec(T);
         cli.println(" jaco: %10.3f, %10.3f, %10.3f, %10.3f, %10.3f, %10.3f",
             pose(0), pose(1), pose(2), pose(3), pose(4), pose(5));
 
@@ -66,7 +66,7 @@ static int cmd_jacofk(int argc, char **argv)
         auto jaco = xbot.jacobfk({ std::stod(argv[1]), std::stod(argv[2]), std::stod(argv[3]), std::stod(argv[4]), std::stod(argv[5]), std::stod(argv[6]), std::stod(argv[7]) });
         std::cout << "jaco: \r\n" << jaco << std::endl;
         auto T = xbot.se3();
-        auto pose = rbs::t2p(T);
+        auto pose = rbs::tform2vec(T);
         cli.println(" pose: %10.3f, %10.3f, %10.3f, %10.3f, %10.3f, %10.3f",
             pose(0), pose(1), pose(2), pose(3), pose(4), pose(5));
     } else {

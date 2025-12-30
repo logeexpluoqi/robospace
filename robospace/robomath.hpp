@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-12-05 00:43:23
- * Last Modified: 2025-12-30 16:06:0
+ * Last Modified: 2025-12-30 16:52:19
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -161,11 +161,28 @@ namespace robospace {
      * @return VecX<6, T> Pose vector, [x, y, z, rx, ry, rz]
      */
     template<typename T = double, AngleUnit UNIT = AngleUnit::DEG>
-    VecX<6, T> t2p(const MatX<4, 4, T> &tform, const std::string &order = "ZYX")
+    VecX<6, T> tform2vec(const MatX<4, 4, T> &tform, const std::string &order = "ZYX")
     {
         VecX<6, T> p;
         p.template block<3, 1>(0, 0) = tform.template block<3, 1>(0, 3);
         p.template block<3, 1>(3, 0) = rot2eul<T, UNIT>(tform.template block<3, 3>(0, 0), order);
+        if(order == "ZYX") {
+            p.template block<3, 1>(3, 0) = VecX<3, T>{ p(5), p(4), p(3) };
+        } else if(order == "XYZ") {
+            p.template block<3, 1>(3, 0) = VecX<3, T>{ p(3), p(4), p(5) };
+        } else if(order == "YXZ") {
+            p.template block<3, 1>(3, 0) = VecX<3, T>{ p(4), p(3), p(5) };
+        } else if(order == "YZX") {
+            p.template block<3, 1>(3, 0) = VecX<3, T>{ p(5), p(3), p(4) };
+        } else if(order == "XZY") {
+            p.template block<3, 1>(3, 0) = VecX<3, T>{ p(3), p(5), p(4) };
+        } else if(order == "ZXY") {
+            p.template block<3, 1>(3, 0) = VecX<3, T>{ p(4), p(5), p(3) };
+        } else if(order == "ZYZ") {
+            p.template block<3, 1>(3, 0) = VecX<3, T>{ p(5), p(4), p(3) };
+        } else {
+            throw std::runtime_error("Invalid euler angle order");
+        }
         return p;
     }
 
@@ -176,7 +193,7 @@ namespace robospace {
      * @return MatX<4, 4, T> Transformation matrix
      */
     template<typename T = double, AngleUnit UNIT = AngleUnit::DEG>
-    MatX<4, 4, T> p2t(const VecX<6, T> &p, const std::string &order = "ZYX")
+    MatX<4, 4, T> vec2tform(const VecX<6, T> &p, const std::string &order = "ZYX")
     {
         MatX<4, 4, T> tform = MatX<4, 4, T>::Identity();
         tform.template block<3, 3>(0, 0) = eul2rot<T, UNIT>(p.template block<3, 1>(3, 0), order);
