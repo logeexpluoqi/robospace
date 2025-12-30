@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-12-05 00:43:23
- * Last Modified: 2025-12-30 16:52:19
+ * Last Modified: 2025-12-30 23:57:20
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -161,7 +161,7 @@ namespace robospace {
      * @return VecX<6, T> Pose vector, [x, y, z, rx, ry, rz]
      */
     template<typename T = double, AngleUnit UNIT = AngleUnit::DEG>
-    VecX<6, T> tform2vec(const MatX<4, 4, T> &tform, const std::string &order = "ZYX")
+    VecX<6, T> tform2trvec(const MatX<4, 4, T> &tform, const std::string &order = "ZYX")
     {
         VecX<6, T> p;
         p.template block<3, 1>(0, 0) = tform.template block<3, 1>(0, 3);
@@ -193,7 +193,7 @@ namespace robospace {
      * @return MatX<4, 4, T> Transformation matrix
      */
     template<typename T = double, AngleUnit UNIT = AngleUnit::DEG>
-    MatX<4, 4, T> vec2tform(const VecX<6, T> &p, const std::string &order = "ZYX")
+    MatX<4, 4, T> trvec2tform(const VecX<6, T> &p, const std::string &order = "ZYX")
     {
         MatX<4, 4, T> tform = MatX<4, 4, T>::Identity();
         tform.template block<3, 3>(0, 0) = eul2rot<T, UNIT>(p.template block<3, 1>(3, 0), order);
@@ -202,13 +202,13 @@ namespace robospace {
     }
 
     /**
-     * @brief Inverse of a se3 transformation matrix
+     * @brief Inverse of a tform transformation matrix
      *
-     * @param tform se3 transformation matrix
+     * @param tform tform transformation matrix
      * @return MatX<4, 4, T> Inverse of tform
      */
     template<typename T = double>
-    MatX<4, 4, T> se3inv(const MatX<4, 4, T> &tform)
+    MatX<4, 4, T> itform(const MatX<4, 4, T> &tform)
     {
         MatX<4, 4, T> inv = MatX<4, 4, T>::Identity();
         inv.template block<3, 3>(0, 0) = tform.template block<3, 3>(0, 0).transpose();
@@ -216,6 +216,11 @@ namespace robospace {
         return inv;
     }
 
+    template<typename Derived>
+    int rank(const Eigen::MatrixBase<Derived> &mat)
+    {
+        return Eigen::FullPivLU<Derived>(mat).rank();
+    }
 } // namespace robospace
 
 #endif

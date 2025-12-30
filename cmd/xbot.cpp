@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-12-12 14:40:8
- * Last Modified: 2025-12-18 00:58:55
+ * Last Modified: 2025-12-30 23:47:50
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -19,7 +19,7 @@ namespace rbs = robospace;
 
 static int args_tform(int argc, char **argv)
 {
-    std::cout << "tform: \r\n" << xbot.se3() << std::endl;
+    std::cout << "tform: \r\n" << xbot.tform() << std::endl;
     return 0;
 }
 

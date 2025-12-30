@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-11-27 00:39:34
- * Last Modified: 2025-12-30 16:38:52
+ * Last Modified: 2025-12-30 23:50:38
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -53,12 +53,12 @@ namespace robospace {
         }
 
         /**
-         * @brief se3 transformation matrix
+         * @brief tform transformation matrix
          *
          * @param q joint angle vector, [q1, q2, q3, ..., qn]
          * @return MatX<4, 4, FP> transformation matrix
          */
-        MatX<4, 4, FP> se3(const VecX<LINK_NUM, FP> &q)
+        MatX<4, 4, FP> tform(const VecX<LINK_NUM, FP> &q)
         {
             for(int i = 0; i < LINK_NUM; i++) {
                 if(links_[i].jtype() == JointType::REVOLUTE) {
@@ -92,14 +92,14 @@ namespace robospace {
         }
 
         /**
-         * @brief se3 transformation matrix
+         * @brief tform transformation matrix
          *
          * @param xyz position vector, [x, y, z]
          * @param rxyz fixed euler angle vector, [rx, ry, rz]
          * @param order euler angle order, default is "ZYX"
          * @return MatX<4, 4, FP> transformation matrix
          */
-        MatX<4, 4, FP> se3(const VecX<3, FP> &xyz, const VecX<3, FP> &rxyz, const std::string &order = "ZYX")
+        MatX<4, 4, FP> tform(const VecX<3, FP> &xyz, const VecX<3, FP> &rxyz, const std::string &order = "ZYX")
         {
             MatX<4, 4, FP> T = MatX<4, 4, FP>::Identity();
             T.template block<3, 3>(0, 0) = eul2rot(rxyz, order);
@@ -116,8 +116,8 @@ namespace robospace {
          */
         virtual CPt<FP> fk(const VecX<LINK_NUM, FP> &q, const std::string &order = "ZYX")
         {
-            T_ = se3(q);
-            return tform2vec(T_, order);
+            T_ = tform(q);
+            return tform2trvec(T_, order);
         }
 
         /**
@@ -358,7 +358,7 @@ namespace robospace {
     public:
         const std::string &name() const { return name_; }
         const std::vector<RoboLink<FP, UNIT>> &links() const { return links_; }
-        const MatX<4, 4, FP> &se3() const { return T_; }
+        const MatX<4, 4, FP> &tform() const { return T_; }
     };
 
 } // namespace robospace
