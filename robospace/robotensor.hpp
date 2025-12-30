@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-11-27 00:39:4
- * Last Modified: 2025-12-12 13:43:35
+ * Last Modified: 2025-12-30 10:18:21
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -13,21 +13,21 @@
 #include "robotype.h"
 
 namespace robospace {
-    
+
     /**
      * @brief Kronecker product of two matrices
-     * 
+     *
      * @param A input m x n Matrix
      * @param B input p x q Matrix
      * @return m*p x n*q Matrix
      */
-    template<typename DerivedA, typename DerivedB> Matrix<typename DerivedA::Scalar, Dynamic, Dynamic>
-    kron(const MatrixBase<DerivedA> &A, const MatrixBase<DerivedB> &B)
+    template<typename DerivedA, typename DerivedB> Eigen::Matrix<typename DerivedA::Scalar, Eigen::Dynamic, Eigen::Dynamic>
+    kron(const Eigen::MatrixBase<DerivedA> &A, const Eigen::MatrixBase<DerivedB> &B)
     {
         using Scalar = typename DerivedA::Scalar;
         int rows = A.rows() * B.rows();
         int cols = A.cols() * B.cols();
-        Matrix<Scalar, Dynamic, Dynamic> Y(rows, cols);
+        Eigen::Matrix<Scalar, Eigen::Dynamic, Eigen::Dynamic> Y(rows, cols);
 
         for(int i = 0; i < A.rows(); ++i) {
             for(int j = 0; j < A.cols(); ++j) {
@@ -40,29 +40,36 @@ namespace robospace {
     }
 
     /**
-     * @brief generate M matrix for solving Ai * X = Y * Bi, (i >= 2), Ai, Bi, X, Y are matrices
-     * Mz = 0
-     * M = [M1; M2; ...]
-     * z = [vec(X); vec(Y)]
-     * Mi = [kron(I, Ai), -kron(Bi.transpose(), Ib)] [vec(X)l vec(Y)]
-     * 
-     * @param Ai input m x n Matrix
-     * @param Bi input p x q Matrix
-     * @return Mi, m*p x n*q Matrix
+     * @brief generate M matrix for solving Ai * X = Y * Bi, (i >= 2)
+     *        Form: M z = 0, where z = [vec(X); vec(Y)]
+     *        Mi = [ kron(I_a, Ai),  -kron(Bi^T, I_b) ]
+     *
+     * @param Ai input m x n matrix expression
+     * @param Bi input p x q matrix expression
+     * @return Mi, a (m*p) x (n*q*2) matrix
      */
-    template<typename FP = double>
-    MatX<DYNAMIC, DYNAMIC, FP> mat2vec(MatX<DYNAMIC, DYNAMIC, FP> Ai, MatX<DYNAMIC, DYNAMIC, FP> Bi)
+    template<typename DerivedA, typename DerivedB>
+    auto vecmat(const Eigen::MatrixBase<DerivedA> &Ai,
+        const Eigen::MatrixBase<DerivedB> &Bi)
     {
-        auto arows = Ai.rows();
-        auto acols = Ai.cols();
-        auto brows = Bi.rows();
-        auto bcols = Bi.cols();
-        
-        MatX<DYNAMIC, DYNAMIC, FP> Mi(arows * brows, acols * bcols * 2);
-        MatX<DYNAMIC, DYNAMIC, FP> Ia = MatX<DYNAMIC, DYNAMIC, FP>::Identity(arows, arows);
-        MatX<DYNAMIC, DYNAMIC, FP> Ib = MatX<DYNAMIC, DYNAMIC, FP>::Identity(brows, brows);
+        using Scalar = typename Eigen::ScalarBinaryOpTraits<
+            typename DerivedA::Scalar,
+            typename DerivedB::Scalar
+        >::ReturnType;
 
-        Mi << kron(Ia, Ai), -kron(Bi.transpose(), Ib);
+        const Eigen::Index arows = Ai.rows();
+        const Eigen::Index acols = Ai.cols();
+        const Eigen::Index brows = Bi.rows();
+        const Eigen::Index bcols = Bi.cols();
+
+        Eigen::Matrix<Scalar, Eigen::Dynamic, Eigen::Dynamic> Mi(arows * brows, acols * bcols * 2);
+
+        auto Ia = Eigen::Matrix<Scalar, Eigen::Dynamic, Eigen::Dynamic>::Identity(arows, arows);
+        auto Ib = Eigen::Matrix<Scalar, Eigen::Dynamic, Eigen::Dynamic>::Identity(brows, brows);
+
+        Mi << kron(Ia, Ai.template cast<Scalar>()),
+            -kron(Bi.transpose().template cast<Scalar>(), Ib);
+
         return Mi;
     }
 
