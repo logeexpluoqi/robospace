@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-11-27 00:39:17
- * Last Modified: 2025-12-23 22:56:18
+ * Last Modified: 2025-12-30 13:44:4
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -108,8 +108,8 @@ namespace robospace {
         FP offset(AngleUnit unit = UNIT) const { return (jtype_ == JointType::REVOLUTE) ? (unit == AngleUnit::DEG) ? rad2deg<FP>(offset_) : offset_ : offset_; }
         void offset(FP offset, AngleUnit unit = UNIT) { offset_ = (jtype_ == JointType::REVOLUTE) ? (unit == AngleUnit::DEG) ? deg2rad<FP>(offset) : offset : offset; }
 
-        VecX<2, FP> qlim(AngleUnit unit = UNIT) const { return (jtype_ == JointType::REVOLUTE) ? (unit == AngleUnit::DEG) ? VecX<2, FP>(rad2deg<FP>(qlim_)) : qlim_ : qlim_; }
-        void qlim(VecX<2, FP> qlim, AngleUnit unit = UNIT) { qlim_ = (jtype_ == JointType::REVOLUTE) ? (unit == AngleUnit::DEG) ? VecX<2, FP>(deg2rad<FP>(qlim)) : qlim : qlim; }
+        VecX<2, FP> qlim(AngleUnit unit = UNIT) const { return (jtype_ == JointType::REVOLUTE) ? (unit == AngleUnit::DEG) ? VecX<2, FP>(rad2deg<2, FP>(qlim_)) : qlim_ : qlim_; }
+        void qlim(VecX<2, FP> qlim, AngleUnit unit = UNIT) { qlim_ = (jtype_ == JointType::REVOLUTE) ? (unit == AngleUnit::DEG) ? VecX<2, FP>(deg2rad<2, FP>(qlim)) : qlim : qlim; }
 
         JointType jtype() const { return jtype_; }
         void jtype(JointType type) { jtype_ = type; }

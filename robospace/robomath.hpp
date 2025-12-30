@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-12-05 00:43:23
- * Last Modified: 2025-12-23 23:07:35
+ * Last Modified: 2025-12-30 16:06:0
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -22,19 +22,19 @@ namespace robospace {
      * @return T Radian
      */
     template<typename T = double>
-    T deg2rad(const T deg)
+    constexpr auto deg2rad(const T deg) -> T
     {
         return deg * M_PI / 180.0;
     }
-    
+
     /**
      * @brief Convert a degree vector to a radian vector
      *
      * @param deg Degree vector
      * @return VecX<DYNAMIC, T> Radian vector
      */
-    template<typename T = double>
-    VecX<DYNAMIC, T> deg2rad(const VecX<DYNAMIC, T> &deg)
+    template<int N = DYNAMIC, typename T = double>
+    constexpr auto deg2rad(const VecX<N, T> &deg) -> VecX<N, T>
     {
         return deg * M_PI / 180.0;
     }
@@ -46,7 +46,7 @@ namespace robospace {
      * @return T Degree
      */
     template<typename T = double>
-    T rad2deg(T rad)
+    constexpr auto rad2deg(T rad) -> T
     {
         return rad * 180.0 / M_PI;
     }
@@ -57,8 +57,8 @@ namespace robospace {
      * @param rad Radian vector
      * @return VecX<DYNAMIC, T> Degree vector
      */
-    template<typename T = double>
-    VecX<DYNAMIC, T> rad2deg(const VecX<DYNAMIC, T> &rad)
+    template<int N = DYNAMIC, typename T = double>
+    constexpr auto rad2deg(const VecX<N, T> &rad) -> VecX<N, T>
     {
         return rad * 180.0 / M_PI;
     }
@@ -92,7 +92,7 @@ namespace robospace {
             throw std::runtime_error("Invalid euler angle order");
         }
         if(UNIT == AngleUnit::DEG) {
-            eul = rad2deg(eul);
+            eul = rad2deg<3, T>(eul);
         }
         return eul;
     }
@@ -107,45 +107,46 @@ namespace robospace {
     template<typename T = double, AngleUnit UNIT = AngleUnit::DEG>
     MatX<3, 3, T> eul2rot(const VecX<3, T> &eul, const std::string &order = "ZYX")
     {
+        auto eul_ = eul;
         if(UNIT == AngleUnit::DEG) {
-            eul = deg2rad(eul);
+            eul_ = deg2rad<3, T>(eul);
         }
         MatX<3, 3, T> R = MatX<3, 3, T>::Identity();
         if(order == "ZYX") {
             R =
-                AngleAxis<T>(eul(2), VecX<3, T>::UnitZ()) *
-                AngleAxis<T>(eul(1), VecX<3, T>::UnitY()) *
-                AngleAxis<T>(eul(0), VecX<3, T>::UnitX()).toRotationMatrix();
+                Eigen::AngleAxis(eul_(2), VecX<3, T>::UnitZ()) *
+                Eigen::AngleAxis(eul_(1), VecX<3, T>::UnitY()) *
+                Eigen::AngleAxis(eul_(0), VecX<3, T>::UnitX()).toRotationMatrix();
         } else if(order == "XYZ") {
             R =
-                AngleAxis<T>(eul(0), VecX<3, T>::UnitX()) *
-                AngleAxis<T>(eul(1), VecX<3, T>::UnitY()) *
-                AngleAxis<T>(eul(2), VecX<3, T>::UnitZ()).toRotationMatrix();
+                Eigen::AngleAxis(eul_(0), VecX<3, T>::UnitX()) *
+                Eigen::AngleAxis(eul_(1), VecX<3, T>::UnitY()) *
+                Eigen::AngleAxis(eul_(2), VecX<3, T>::UnitZ()).toRotationMatrix();
         } else if(order == "YXZ") {
             R =
-                AngleAxis<T>(eul(1), VecX<3, T>::UnitY()) *
-                AngleAxis<T>(eul(2), VecX<3, T>::UnitZ()) *
-                AngleAxis<T>(eul(0), VecX<3, T>::UnitX()).toRotationMatrix();
+                Eigen::AngleAxis(eul_(1), VecX<3, T>::UnitY()) *
+                Eigen::AngleAxis(eul_(2), VecX<3, T>::UnitZ()) *
+                Eigen::AngleAxis(eul_(0), VecX<3, T>::UnitX()).toRotationMatrix();
         } else if(order == "YZX") {
             R =
-                AngleAxis<T>(eul(1), VecX<3, T>::UnitY()) *
-                AngleAxis<T>(eul(2), VecX<3, T>::UnitX()) *
-                AngleAxis<T>(eul(0), VecX<3, T>::UnitZ()).toRotationMatrix();
+                Eigen::AngleAxis(eul_(1), VecX<3, T>::UnitY()) *
+                Eigen::AngleAxis(eul_(2), VecX<3, T>::UnitX()) *
+                Eigen::AngleAxis(eul_(0), VecX<3, T>::UnitZ()).toRotationMatrix();
         } else if(order == "XZY") {
             R =
-                AngleAxis<T>(eul(0), VecX<3, T>::UnitX()) *
-                AngleAxis<T>(eul(2), VecX<3, T>::UnitZ()) *
-                AngleAxis<T>(eul(1), VecX<3, T>::UnitY()).toRotationMatrix();
+                Eigen::AngleAxis(eul_(0), VecX<3, T>::UnitX()) *
+                Eigen::AngleAxis(eul_(2), VecX<3, T>::UnitZ()) *
+                Eigen::AngleAxis(eul_(1), VecX<3, T>::UnitY()).toRotationMatrix();
         } else if(order == "ZXY") {
             R =
-                AngleAxis<T>(eul(2), VecX<3, T>::UnitZ()) *
-                AngleAxis<T>(eul(0), VecX<3, T>::UnitX()) *
-                AngleAxis<T>(eul(1), VecX<3, T>::UnitY()).toRotationMatrix();
+                Eigen::AngleAxis(eul_(2), VecX<3, T>::UnitZ()) *
+                Eigen::AngleAxis(eul_(0), VecX<3, T>::UnitX()) *
+                Eigen::AngleAxis(eul_(1), VecX<3, T>::UnitY()).toRotationMatrix();
         } else if(order == "ZYZ") {
             R =
-                AngleAxis<T>(eul(2), VecX<3, T>::UnitZ()) *
-                AngleAxis<T>(eul(1), VecX<3, T>::UnitY()) *
-                AngleAxis<T>(eul(0), VecX<3, T>::UnitZ()).toRotationMatrix();
+                Eigen::AngleAxis(eul_(2), VecX<3, T>::UnitZ()) *
+                Eigen::AngleAxis(eul_(1), VecX<3, T>::UnitY()) *
+                Eigen::AngleAxis(eul_(0), VecX<3, T>::UnitZ()).toRotationMatrix();
         } else {
             throw std::runtime_error("Invalid euler angle order");
         }
@@ -177,10 +178,9 @@ namespace robospace {
     template<typename T = double, AngleUnit UNIT = AngleUnit::DEG>
     MatX<4, 4, T> p2t(const VecX<6, T> &p, const std::string &order = "ZYX")
     {
-        MatX<4, 4, T> tform;
+        MatX<4, 4, T> tform = MatX<4, 4, T>::Identity();
         tform.template block<3, 3>(0, 0) = eul2rot<T, UNIT>(p.template block<3, 1>(3, 0), order);
         tform.template block<3, 1>(0, 3) = p.template block<3, 1>(0, 0);
-        tform(3, 3) = 1.0;
         return tform;
     }
 
@@ -193,11 +193,10 @@ namespace robospace {
     template<typename T = double>
     MatX<4, 4, T> se3inv(const MatX<4, 4, T> &tform)
     {
-        MatX<4, 4, T> tform_inv;
-        tform_inv.template block<3, 3>(0, 0) = tform.template block<3, 3>(0, 0).transpose();
-        tform_inv.template block<3, 1>(0, 3) = -tform_inv.template block<3, 3>(0, 0) * tform.template block<3, 1>(0, 3);
-        tform_inv(3, 3) = 1.0;
-        return tform_inv;
+        MatX<4, 4, T> inv = MatX<4, 4, T>::Identity();
+        inv.template block<3, 3>(0, 0) = tform.template block<3, 3>(0, 0).transpose();
+        inv.template block<3, 1>(0, 3) = -inv.template block<3, 3>(0, 0) * tform.template block<3, 1>(0, 3);
+        return inv;
     }
 
 } // namespace robospace
