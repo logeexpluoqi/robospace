@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-11-27 00:39:34
- * Last Modified: 2025-12-31 09:51:1
+ * Last Modified: 2025-12-31 14:00:36
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -95,14 +95,14 @@ namespace robospace {
          * @brief tform transformation matrix
          *
          * @param xyz position vector, [x, y, z]
-         * @param rxyz fixed euler angle vector, [rx, ry, rz]
+         * @param eul fixed euler angle vector, [ra, rb, rc]
          * @param order euler angle order, default is "ZYX"
          * @return MatX<4, 4, FP> transformation matrix
          */
-        MatX<4, 4, FP> tform(const VecX<3, FP> &xyz, const VecX<3, FP> &rxyz, const std::string &order = "ZYX")
+        MatX<4, 4, FP> tform(const VecX<3, FP> &xyz, const VecX<3, FP> &eul, const std::string &order = "ZYX")
         {
             MatX<4, 4, FP> T = MatX<4, 4, FP>::Identity();
-            T.template block<3, 3>(0, 0) = eul2rot(rxyz, order);
+            T.template block<3, 3>(0, 0) = eul2rot(eul, order);
             T.template block<3, 1>(0, 3) = xyz;
             return T;
         }
@@ -111,13 +111,16 @@ namespace robospace {
          * Forward kinematics
          * @param q joint angle vector, [q1, q2, ..., qn]
          * @param order euler angle order, default is "ZYX"
-         * @return CPt<FP> end effector position, [x, y, z, rx, ry, rz]
+         * @return CPt<FP> end effector position, [x, y, z, ra, rb, rc]
          * @note The end effector position is in the world frame
          */
-        virtual CPt<FP> fk(const VecX<LINK_NUM, FP> &q, const std::string &order = "ZYX")
+        virtual CPt<FP> fk(const VecX<LINK_NUM, FP> &q, const bool settform = false, const std::string &order = "ZYX")
         {
-            T_ = tform(q);
-            return tform2trvec(T_, order);
+            auto T = tform(q);
+            if(settform) {
+                T_ = T;
+            }
+            return tform2trvec(T, order);
         }
 
         /**

@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-12-05 00:43:23
- * Last Modified: 2025-12-31 09:24:22
+ * Last Modified: 2025-12-31 14:24:15
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -68,7 +68,7 @@ namespace robospace {
      *
      * @param R Rotation matrix
      * @param order Euler angle order, default is "ZYX"
-     * @return VecX<3, T> Euler angle vector, [ra, rb, rc]
+     * @return VecX<3, T> Euler angle vector, [rx, ry, rz]
      */
     template<typename T = double, AngleUnit UNIT = AngleUnit::DEG>
     VecX<3, T> rot2eul(const MatX<3, 3, T> &R, const std::string &order = "ZYX")
@@ -158,7 +158,7 @@ namespace robospace {
      *
      * @param tform Transformation matrix
      * @param order Euler angle order, default is "ZYX"
-     * @return VecX<6, T> Pose vector, [x, y, z, ra, rb, rc]
+     * @return VecX<6, T> Pose vector, [x, y, z, rx, ry, rz]
      */
     template<typename T = double, AngleUnit UNIT = AngleUnit::DEG>
     VecX<6, T> tform2trvec(const MatX<4, 4, T> &tform, const std::string &order = "ZYX")
@@ -166,13 +166,31 @@ namespace robospace {
         VecX<6, T> p;
         p.template block<3, 1>(0, 0) = tform.template block<3, 1>(0, 3);
         p.template block<3, 1>(3, 0) = rot2eul<T, UNIT>(tform.template block<3, 3>(0, 0), order);
+        if(order == "ZYX") {
+            p.template block<3, 1>(3, 0) = VecX<3, T>{ p(5), p(4), p(3) };
+        } else if(order == "XYZ") {
+            p.template block<3, 1>(3, 0) = VecX<3, T>{ p(3), p(4), p(5) };
+        } else if(order == "YXZ") {
+            p.template block<3, 1>(3, 0) = VecX<3, T>{ p(4), p(3), p(5) };
+        } else if(order == "YZX") {
+            p.template block<3, 1>(3, 0) = VecX<3, T>{ p(5), p(3), p(4) };
+        } else if(order == "XZY") {
+            p.template block<3, 1>(3, 0) = VecX<3, T>{ p(3), p(5), p(4) };
+        } else if(order == "ZXY") {
+            p.template block<3, 1>(3, 0) = VecX<3, T>{ p(4), p(5), p(3) };
+        } else if(order == "ZYZ") {
+            p.template block<3, 1>(3, 0) = VecX<3, T>{ p(5), p(4), p(3) };
+        } else {
+            throw std::runtime_error("Invalid euler angle order");
+        }
+        
         return p;
     }
 
     /**
      * @brief Convert a pose vector to a transformation matrix
      *
-     * @param p Pose vector, [x, y, z, ra, rb, rc]
+     * @param p Pose vector, [x, y, z, rx, ry, rz]
      * @return MatX<4, 4, T> Transformation matrix
      */
     template<typename T = double, AngleUnit UNIT = AngleUnit::DEG>
