@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-12-12 14:40:8
- * Last Modified: 2025-12-30 23:47:50
+ * Last Modified: 2025-12-31 09:00:11
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -33,14 +33,14 @@ static int args_vq2ve(int argc, char **argv)
         }
         vq(qn - 1) = std::stod(argv[2]);
         std::cout << "vq(" << qn << ") = " << vq(qn - 1) << std::endl;
-        std::cout << (xbot.jacobian(xbot.joints()) * vq).transpose() << std::endl;
+        std::cout << (xbot.jacob(xbot.joints()) * vq).transpose() << std::endl;
     } else if(argc == 8) {
         rbs::VecX<7> vq = rbs::VecX<7>::Zero();
         for(int i = 1; i < 8; i++) {
             vq(i - 1) = std::stod(argv[i]);
         }
         std::cout << "vq: " << vq.transpose() << std::endl;
-        std::cout << (xbot.jacobian(xbot.joints()) * vq).transpose() << std::endl;
+        std::cout << (xbot.jacob(xbot.joints()) * vq).transpose() << std::endl;
     } else {
         return -1;
     }
@@ -57,14 +57,14 @@ static int args_ve2vq(int argc, char **argv)
     //     }
     //     ve(qn - 1) = std::stod(argv[2]);
     //     std::cout << "ve(" << qn << ") = " << ve(qn - 1) << std::endl;
-    //     std::cout << (xbot.jacobian(xbot.joints()).inverse() * ve).transpose() << std::endl;
+    //     std::cout << (xbot.jacob(xbot.joints()).inverse() * ve).transpose() << std::endl;
     // } else if(argc == 8) {
     //     rbs::VecX<6> ve = rbs::VecX<6>::Zero();
     //     for(int i = 1; i < 8; i++) {
     //         ve(i - 1) = std::stod(argv[i]);
     //     }
     //     std::cout << "ve: " << ve.transpose() << std::endl;
-    //     std::cout << (xbot.jacobian(xbot.joints()).inverse() * ve).transpose() << std::endl;
+    //     std::cout << (xbot.jacob(xbot.joints()).inverse() * ve).transpose() << std::endl;
     // } else {
     //     return -1;
     // }

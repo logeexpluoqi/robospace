@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-12-12 13:54:49
- * Last Modified: 2025-12-29 17:27:17
+ * Last Modified: 2025-12-31 09:00:11
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -20,7 +20,7 @@ void XBot7::init(const std::string &name, const std::vector<RoboLink<double>> &l
     create(name, links);
 }
 
-// MatX<6, 7, double> XBot7::jacobian(const VecX<7, double> &q)
+// MatX<6, 7, double> XBot7::jacob(const VecX<7, double> &q)
 // {
 //      MatX<6, 7, double> jaco = MatX<6, 7, double>::Zero();
      
