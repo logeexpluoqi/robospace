@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-12-12 14:42:44
- * Last Modified: 2025-12-30 23:47:50
+ * Last Modified: 2026-01-01 16:34:20
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -29,12 +29,12 @@ static int cmd_fk(int argc, char **argv)
         rbs::JPt<7> q = xbot.joints();
 
         q(qn) = angle;
-        auto pose = xbot.fk(q);
+        auto pose = xbot.fk(q, true);
         cli.println("pose: %10.3f, %10.3f, %10.3f, %10.3f, %10.3f, %10.3f",
             pose(0), pose(1), pose(2), pose(3), pose(4), pose(5));
 
     } else if(argc == 8) {
-        auto pose = xbot.fk({ std::stod(argv[1]), std::stod(argv[2]), std::stod(argv[3]), std::stod(argv[4]), std::stod(argv[5]), std::stod(argv[6]), std::stod(argv[7]) });
+        auto pose = xbot.fk({ std::stod(argv[1]), std::stod(argv[2]), std::stod(argv[3]), std::stod(argv[4]), std::stod(argv[5]), std::stod(argv[6]), std::stod(argv[7]) }, true);
         std::cout << " tform:\r\n" << xbot.tform() << std::endl;
         cli.println("pose: %10.3f, %10.3f, %10.3f, %10.3f, %10.3f, %10.3f",
             pose(0), pose(1), pose(2), pose(3), pose(4), pose(5));
