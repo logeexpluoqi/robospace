@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-11-27 00:39:34
- * Last Modified: 2026-01-03 01:19:20
+ * Last Modified: 2026-01-03 01:41:6
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -113,6 +113,11 @@ namespace robospace {
          */
         virtual CPt<FP> fk(const VecX<LINK_NUM, FP> &q, const bool settform = false, const std::string &order = "ZYX")
         {
+            for(int i = 0; i < LINK_NUM; i++) {
+                if(!in_range(q(i), links_[i].qlim())) {
+                    throw std::invalid_argument("q(" + std::to_string(i) + ") is out of range [" + std::to_string(links_[i].qlim()(0)) + ", " + std::to_string(links_[i].qlim()(1)) + "]"); 
+                }
+            }
             auto T = tr(q, 0, LINK_NUM);
             if(settform) {
                 T_ = T;
@@ -156,6 +161,12 @@ namespace robospace {
          */
         virtual MatX<DOF, LINK_NUM, FP> jacob(const VecX<LINK_NUM, FP> &q, const bool settform = false)
         {
+            for(int i = 0; i < LINK_NUM; i++) {
+                if(!in_range(q(i), links_[i].qlim())) {
+                    throw std::invalid_argument("q(" + std::to_string(i) + ") is out of range [" + std::to_string(links_[i].qlim()(0)) + ", " + std::to_string(links_[i].qlim()(1)) + "]"); 
+                }
+            }
+            
             MatX<DOF, LINK_NUM, FP> J = MatX<DOF, LINK_NUM, FP>::Zero();
 
             // Update links with current joint angles
@@ -256,6 +267,11 @@ namespace robospace {
          */
         void joints(const VecX<LINK_NUM, FP> &q)
         {
+            for(int i = 0; i < LINK_NUM; i++) {
+                if(!in_range(q(i), links_[i].qlim())) {
+                    throw std::invalid_argument("q(" + std::to_string(i) + ") is out of range [" + std::to_string(links_[i].qlim()(0)) + ", " + std::to_string(links_[i].qlim()(1)) + "]"); 
+                }
+            }
             for(int i = 0; i < LINK_NUM; i++) {
                 if(links_[i].jtype() == JointType::REVOLUTE) {
                     links_[i].theta(q(i), UNIT);

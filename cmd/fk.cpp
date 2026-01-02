@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-12-12 14:42:44
- * Last Modified: 2026-01-03 01:15:56
+ * Last Modified: 2026-01-03 01:45:11
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -35,7 +35,7 @@ static int cmd_fk(int argc, char **argv)
 
     } else if(argc == 8) {
         auto pose = xbot.fk({ std::stod(argv[1]), std::stod(argv[2]), std::stod(argv[3]), std::stod(argv[4]), std::stod(argv[5]), std::stod(argv[6]), std::stod(argv[7]) }, true);
-        std::cout << " tform:\r\n" << xbot.tr() << std::endl;
+        std::cout << "tr:\r\n" << xbot.tr() << std::endl;
         cli.println("pose: %10.3f, %10.3f, %10.3f, %10.3f, %10.3f, %10.3f",
             pose(0), pose(1), pose(2), pose(3), pose(4), pose(5));
     } else {

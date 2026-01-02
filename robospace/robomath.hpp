@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-12-05 00:43:23
- * Last Modified: 2026-01-02 21:59:4
+ * Last Modified: 2026-01-03 01:43:8
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -62,6 +62,33 @@ namespace robospace {
     constexpr auto rad2deg(const VecX<N, T> &rad) -> VecX<N, T>
     {
         return rad * 180.0 / M_PI;
+    }
+
+    /**
+     * @brief Check if a number is in a range
+     *
+     * @param x Number
+     * @param lim Range limit vector, [min, max]
+     * @return true If x is in range
+     * @return false If x is not in range
+     */
+    template<typename T = double>
+    bool in_range(const T x,  const VecX<2, T> &lim)
+    {
+        return (x >= lim(0)) && (x <= lim(1));
+    }
+
+    /**
+     * @brief Clip a number to a range
+     *
+     * @param x Number
+     * @param lim Range limit vector, [min, max]
+     * @return T Clipped number
+     */
+    template<typename T = double>
+    T clip(const T x, const VecX<2, T> &lim)
+    {
+        return std::max(lim(0), std::min(lim(1), x));
     }
 
     /**
