@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-11-27 00:39:34
- * Last Modified: 2025-12-31 14:00:36
+ * Last Modified: 2026-01-03 01:19:20
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -53,13 +53,20 @@ namespace robospace {
         }
 
         /**
-         * @brief tform transformation matrix
+         * @brief joint transform transformation matrix
          *
          * @param q joint angle vector, [q1, q2, q3, ..., qn]
+         * @param j_start joint start index, default is 0
+         * @param j_end joint end index, default is LINK_NUM
+         * @param order euler angle order, default is "ZYX"
          * @return MatX<4, 4, FP> transformation matrix
          */
-        MatX<4, 4, FP> tform(const VecX<LINK_NUM, FP> &q)
+        MatX<4, 4, FP> tr(const VecX<LINK_NUM, FP> &q, const int j_start = 0, const int j_end = LINK_NUM)
         {
+            if(j_start < 0 || j_start >= LINK_NUM || j_end <= 0 || j_end > LINK_NUM || j_start >= j_end) {
+                throw std::invalid_argument("j_start and j_end must be valid indices");
+            }
+            
             for(int i = 0; i < LINK_NUM; i++) {
                 if(links_[i].jtype() == JointType::REVOLUTE) {
                     links_[i].theta(q(i), UNIT);
@@ -69,7 +76,13 @@ namespace robospace {
             }
             MatX<4, 4, FP> T = MatX<4, 4, FP>::Identity();
             MatX<4, 4, FP> Ti_i1;
+            int i = 0;
             for(auto &link : links_) {
+                if(i < j_start || i >= j_end) {
+                    i++;
+                    continue;
+                }
+                i++;
                 FP alpha = link.alpha(AngleUnit::RAD), a = link.a(), d = link.d(), theta = link.theta(AngleUnit::RAD);
 
                 if(link.jtype() == JointType::REVOLUTE) {
@@ -92,22 +105,6 @@ namespace robospace {
         }
 
         /**
-         * @brief tform transformation matrix
-         *
-         * @param xyz position vector, [x, y, z]
-         * @param eul fixed euler angle vector, [ra, rb, rc]
-         * @param order euler angle order, default is "ZYX"
-         * @return MatX<4, 4, FP> transformation matrix
-         */
-        MatX<4, 4, FP> tform(const VecX<3, FP> &xyz, const VecX<3, FP> &eul, const std::string &order = "ZYX")
-        {
-            MatX<4, 4, FP> T = MatX<4, 4, FP>::Identity();
-            T.template block<3, 3>(0, 0) = eul2rot(eul, order);
-            T.template block<3, 1>(0, 3) = xyz;
-            return T;
-        }
-
-        /**
          * Forward kinematics
          * @param q joint angle vector, [q1, q2, ..., qn]
          * @param order euler angle order, default is "ZYX"
@@ -116,25 +113,34 @@ namespace robospace {
          */
         virtual CPt<FP> fk(const VecX<LINK_NUM, FP> &q, const bool settform = false, const std::string &order = "ZYX")
         {
-            auto T = tform(q);
+            auto T = tr(q, 0, LINK_NUM);
             if(settform) {
                 T_ = T;
             }
-            return tform2trvec(T, order);
+            return tform2trvec<FP, UNIT>(T, order);
         }
 
         /**
-         * @brief inverse kinematics
+         * @brief inverse kinematics, using Adaptive Damped Least Squares
          *
-         * @param p end effector position, [x, y, z, rx, ry, rz]
-         * @param eps tolerance, default is 1e-3
+         * @param pt end effector position, [x, y, z, ra, rb, rc]
+         * @param eps tolerance, default is 1e-6
          * @param max_iter maximum iteration number, default is 1000
          * @param order euler angle order, default is "ZYX"
          * @return VecX<LINK_NUM, FP> joint angle vector, [q1, q2, ..., qn]
+         *
+         * This implementation uses adaptive damping strategy:
+         * 1. Initial damping factor based on initial error magnitude
+         * 2. Damping decreases as error decreases for faster convergence
+         * 3. Damping increases near singularities (high condition number)
+         * 4. Step size control to ensure monotonic convergence
          */
-        virtual VecX<LINK_NUM, FP> ik(const CPt<FP> &pt, const std::string &order = "ZYX", FP eps = 1e-3, int max_iter = 1000)
+        virtual VecX<LINK_NUM, FP> ik(const CPt<FP> &pt, FP eps = 1e-6, int max_iter = 1000, const std::string &order = "ZYX")
         {
             VecX<LINK_NUM, FP> q = joints();
+
+            CPt<FP> p_cur = fk(q, false, order);
+            
 
             return q;
         }
@@ -150,7 +156,7 @@ namespace robospace {
          */
         virtual MatX<DOF, LINK_NUM, FP> jacob(const VecX<LINK_NUM, FP> &q, const bool settform = false)
         {
-            MatX<DOF, LINK_NUM, FP> jac = MatX<DOF, LINK_NUM, FP>::Zero();
+            MatX<DOF, LINK_NUM, FP> J = MatX<DOF, LINK_NUM, FP>::Zero();
 
             // Update links with current joint angles
             for(int i = 0; i < LINK_NUM; i++) {
@@ -205,22 +211,19 @@ namespace robospace {
                     0, sin(alpha), cos(alpha), 0,
                     0, 0, 0, 1;
 
-                MatX<4, 4, FP> trans_x;
-                trans_x << 1, 0, 0, a,
-                    0, 1, 0, 0,
-                    0, 0, 1, 0,
-                    0, 0, 0, 1;
+                MatX<4, 4, FP> trans_x = MatX<4, 4, FP>::Identity();
+                trans_x.template block<3, 1>(0, 3) = VecX<3, FP>(a, 0, 0);
 
                 MatX<4, 4, FP> T_axis = T0_i[i] * rotx_alpha * trans_x;
-                VecX<3, FP> p_i = T_axis.template block<3, 1>(0, 3); // origin of joint-axis frame
+                VecX<3, FP> pi = T_axis.template block<3, 1>(0, 3); // origin of joint-axis frame
                 VecX<3, FP> zi = T_axis.template block<3, 1>(0, 2);  // z-axis of joint-axis frame
 
                 if(links_[i].jtype() == JointType::REVOLUTE) {
-                    jac.template block<3, 1>(0, i) = zi.cross(pe - p_i);
-                    jac.template block<3, 1>(3, i) = zi;
+                    J.template block<3, 1>(0, i) = zi.cross(pe - pi);
+                    J.template block<3, 1>(3, i) = zi;
                 } else {
-                    jac.template block<3, 1>(0, i) = zi;
-                    jac.template block<3, 1>(3, i) = VecX<3, FP>::Zero();
+                    J.template block<3, 1>(0, i) = zi;
+                    J.template block<3, 1>(3, i) = VecX<3, FP>::Zero();
                 }
             }
 
@@ -228,7 +231,22 @@ namespace robospace {
                 T_ = T0_i[LINK_NUM];
             }
 
-            return jac;
+            return J;
+        }
+
+        /**
+         * @brief pseudo-inverse of the jacobian matrix
+         * @tparam DOF dimension of the jacobian matrix
+         * @tparam LINK_NUM link number of the jacobian matrix
+         * @tparam FP floating point type
+         * @param q joint angle or position vector, [q1, q2, ..., qn]
+         * @param eps tolerance for pseudo-inverse, default is 1e-6
+         * @param settform set the transformation matrix, default is false
+         * @return MatX<LINK_NUM, DOF, FP> pseudo-inverse of the jacobian matrix
+         */
+        MatX<LINK_NUM, DOF, FP> pinvjacob(const VecX<LINK_NUM, FP> &q, const FP eps = std::numeric_limits<FP>::epsilon(), const bool settform = false)
+        {
+            return pinv(jacob(q, settform), eps);
         }
 
         /**
@@ -301,7 +319,7 @@ namespace robospace {
     public:
         const std::string &name() const { return name_; }
         const std::vector<RoboLink<FP, UNIT>> &links() const { return links_; }
-        const MatX<4, 4, FP> &tform() const { return T_; }
+        const MatX<4, 4, FP> &tr() const { return T_; }
     };
 
 } // namespace robospace

@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-12-18 00:53:24
- * Last Modified: 2026-01-02 00:12:59
+ * Last Modified: 2026-01-03 01:21:42
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -24,7 +24,9 @@ static int cmd_jacob(int argc, char **argv)
         auto jaco = xbot.jacob(q);
         std::cout << "jacob: \r\n" << jaco << std::endl;
         auto rank = rbs::rank(jaco);
-        cli.println(" rank: %d", rank);
+        cli.println("rank: %d", rank);
+        auto pinv = rbs::pinv(jaco);
+        std::cout << "pinv: \r\n" << pinv << std::endl;
     } else if(argc == 3) {
         auto qn = std::stoi(argv[1]) - 1;
         if(qn < 0 || qn > 6) {
@@ -38,19 +40,22 @@ static int cmd_jacob(int argc, char **argv)
         auto jaco = xbot.jacob(q);
         std::cout << "jacob: \r\n" << jaco << std::endl;
         auto rank = rbs::rank(jaco);
-        cli.println(" rank: %d", rank);
+        cli.println("rank: %d", rank);
+        auto pinv = rbs::pinv(jaco);
+        std::cout << "pinv: \r\n" << pinv << std::endl;
 
     } else if(argc == 8) {
         auto jaco = xbot.jacob({ std::stod(argv[1]), std::stod(argv[2]), std::stod(argv[3]), std::stod(argv[4]), std::stod(argv[5]), std::stod(argv[6]), std::stod(argv[7]) });
         std::cout << "jacob: \r\n" << jaco << std::endl;
         auto rank = rbs::rank(jaco);
-        cli.println(" rank: %d", rank);
+        cli.println("rank: %d", rank);
+        auto pinv = rbs::pinv(jaco, 1e-6);
+        std::cout << "pinv: \r\n" << pinv << std::endl;
     } else {
         cli.println(" jacob <1-7> <q>");
     }
     return 0;
 }
-
 CMD_EXPORT("jacob", cmd_jacob, "jacob <q1> <q2> <q3> <q4> <q5> <q6> <q7>");
 
 static int cmd_vq2ve(int argc, char **argv)

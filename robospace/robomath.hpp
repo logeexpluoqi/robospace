@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-12-05 00:43:23
- * Last Modified: 2025-12-31 14:24:15
+ * Last Modified: 2026-01-02 21:59:4
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -11,6 +11,7 @@
 #define _ROBOMATH_HPP_
 
 #include <Eigen/Dense>
+#include <limits>
 #include "robotype.h"
 
 namespace robospace {
@@ -74,19 +75,19 @@ namespace robospace {
     VecX<3, T> rot2eul(const MatX<3, 3, T> &R, const std::string &order = "ZYX")
     {
         VecX<3, T> eul;
-        if(order == "ZYX") {
+        if((order == "ZYX") || (order == "zyx")) {
             eul = R.canonicalEulerAngles(2, 1, 0); // Z-Y-X
-        } else if(order == "XYZ") {
+        } else if((order == "XYZ") || (order == "xyz")) {
             eul = R.canonicalEulerAngles(0, 1, 2); // Z-Y-X
-        } else if(order == "YXZ") {
+        } else if((order == "YXZ") || (order == "yxz")) {
             eul = R.canonicalEulerAngles(1, 2, 0); // Y-Z-X
-        } else if(order == "YZX") {
+        } else if((order == "YZX") || (order == "yzx")) {
             eul = R.canonicalEulerAngles(1, 0, 2); // Y-X-Z
-        } else if(order == "XZY") {
+        } else if((order == "XZY") || (order == "xzy")) {
             eul = R.canonicalEulerAngles(0, 2, 1); // X-Z-Y
-        } else if(order == "ZXY") {
+        } else if((order == "ZXY") || (order == "zxy")) {
             eul = R.canonicalEulerAngles(2, 0, 1); // Z-X-Y
-        } else if(order == "ZYZ") {
+        } else if((order == "ZYZ") || (order == "zyz")) {
             eul = R.canonicalEulerAngles(2, 1, 2); // Z-Y-Z
         } else {
             throw std::runtime_error("Invalid euler angle order");
@@ -112,37 +113,37 @@ namespace robospace {
             eul_ = deg2rad<3, T>(eul);
         }
         MatX<3, 3, T> R = MatX<3, 3, T>::Identity();
-        if(order == "ZYX") {
+        if((order == "ZYX") || (order == "zyx")) {
             R =
                 Eigen::AngleAxis(eul_(2), VecX<3, T>::UnitZ()) *
                 Eigen::AngleAxis(eul_(1), VecX<3, T>::UnitY()) *
                 Eigen::AngleAxis(eul_(0), VecX<3, T>::UnitX()).toRotationMatrix();
-        } else if(order == "XYZ") {
+        } else if((order == "XYZ") || (order == "xyz")) {
             R =
                 Eigen::AngleAxis(eul_(0), VecX<3, T>::UnitX()) *
                 Eigen::AngleAxis(eul_(1), VecX<3, T>::UnitY()) *
                 Eigen::AngleAxis(eul_(2), VecX<3, T>::UnitZ()).toRotationMatrix();
-        } else if(order == "YXZ") {
+        } else if((order == "YXZ") || (order == "yxz")) {
             R =
                 Eigen::AngleAxis(eul_(1), VecX<3, T>::UnitY()) *
                 Eigen::AngleAxis(eul_(2), VecX<3, T>::UnitZ()) *
                 Eigen::AngleAxis(eul_(0), VecX<3, T>::UnitX()).toRotationMatrix();
-        } else if(order == "YZX") {
+        } else if((order == "YZX") || (order == "yzx")) {
             R =
                 Eigen::AngleAxis(eul_(1), VecX<3, T>::UnitY()) *
                 Eigen::AngleAxis(eul_(2), VecX<3, T>::UnitX()) *
                 Eigen::AngleAxis(eul_(0), VecX<3, T>::UnitZ()).toRotationMatrix();
-        } else if(order == "XZY") {
+        } else if((order == "XZY") || (order == "xzy")) {
             R =
                 Eigen::AngleAxis(eul_(0), VecX<3, T>::UnitX()) *
                 Eigen::AngleAxis(eul_(2), VecX<3, T>::UnitZ()) *
                 Eigen::AngleAxis(eul_(1), VecX<3, T>::UnitY()).toRotationMatrix();
-        } else if(order == "ZXY") {
+        } else if((order == "ZXY") || (order == "zxy")) {
             R =
                 Eigen::AngleAxis(eul_(2), VecX<3, T>::UnitZ()) *
                 Eigen::AngleAxis(eul_(0), VecX<3, T>::UnitX()) *
                 Eigen::AngleAxis(eul_(1), VecX<3, T>::UnitY()).toRotationMatrix();
-        } else if(order == "ZYZ") {
+        } else if((order == "ZYZ") || (order == "zyz")) {
             R =
                 Eigen::AngleAxis(eul_(2), VecX<3, T>::UnitZ()) *
                 Eigen::AngleAxis(eul_(1), VecX<3, T>::UnitY()) *
@@ -166,24 +167,24 @@ namespace robospace {
         VecX<6, T> p;
         p.template block<3, 1>(0, 0) = tform.template block<3, 1>(0, 3);
         p.template block<3, 1>(3, 0) = rot2eul<T, UNIT>(tform.template block<3, 3>(0, 0), order);
-        if(order == "ZYX") {
+        if((order == "ZYX") || (order == "zyx")) {
             p.template block<3, 1>(3, 0) = VecX<3, T>{ p(5), p(4), p(3) };
-        } else if(order == "XYZ") {
+        } else if((order == "XYZ") || (order == "xyz")) {
             p.template block<3, 1>(3, 0) = VecX<3, T>{ p(3), p(4), p(5) };
-        } else if(order == "YXZ") {
+        } else if((order == "YXZ") || (order == "yxz")) {
             p.template block<3, 1>(3, 0) = VecX<3, T>{ p(4), p(3), p(5) };
-        } else if(order == "YZX") {
+        } else if((order == "YZX") || (order == "yzx")) {
             p.template block<3, 1>(3, 0) = VecX<3, T>{ p(5), p(3), p(4) };
-        } else if(order == "XZY") {
+        } else if((order == "XZY") || (order == "xzy")) {
             p.template block<3, 1>(3, 0) = VecX<3, T>{ p(3), p(5), p(4) };
-        } else if(order == "ZXY") {
+        } else if((order == "ZXY") || (order == "zxy")) {
             p.template block<3, 1>(3, 0) = VecX<3, T>{ p(4), p(5), p(3) };
-        } else if(order == "ZYZ") {
+        } else if((order == "ZYZ") || (order == "zyz")) {
             p.template block<3, 1>(3, 0) = VecX<3, T>{ p(5), p(4), p(3) };
         } else {
             throw std::runtime_error("Invalid euler angle order");
         }
-        
+
         return p;
     }
 
@@ -217,10 +218,59 @@ namespace robospace {
         return inv;
     }
 
+    /**
+     * @brief Rank of a matrix
+     *
+     * @param mat Matrix
+     * @return int Rank of mat
+     */
     template<typename Derived>
     int rank(const Eigen::MatrixBase<Derived> &mat)
     {
         return Eigen::FullPivLU<Derived>(mat).rank();
+    }
+
+    /**
+     * @brief Pseudo-inverse of a matrix, using Moore-Penrose inverse
+     *
+     * @param mat Matrix
+     * @param eps T Small value to consider a singular value as zero
+     * @return MatX<Derived::ColsAtCompileTime, Derived::RowsAtCompileTime, T> Pseudo-inverse of mat
+     */
+    template<typename T = double, typename Derived>
+    auto pinv(const Eigen::MatrixBase<Derived> &mat, T eps = std::numeric_limits<T>::epsilon()) -> MatX<Derived::ColsAtCompileTime, Derived::RowsAtCompileTime, T>
+    {
+        constexpr int cols = Derived::ColsAtCompileTime;
+        constexpr int rows = Derived::RowsAtCompileTime;
+        using PinvType = Eigen::Matrix<T, cols, rows>;
+
+        Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic> A = mat.template cast<T>();
+
+        Eigen::JacobiSVD<Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic>> svd(
+            A, Eigen::ComputeThinU | Eigen::ComputeThinV
+        );
+
+        auto singular_val = svd.singularValues();
+        auto U = svd.matrixU();
+        auto V = svd.matrixV();
+
+        // determine the tolerance to consider a singular value as zero, tol = eps * max(m, n) * max(S)
+        T tol = eps * std::max(A.rows(), A.cols()) * singular_val.array().abs().maxCoeff();
+
+        // construct the inverse of singular values S^+
+        Eigen::Matrix<T, Eigen::Dynamic, 1> inv_singular(singular_val.size());
+        for(int i = 0; i < singular_val.size(); ++i) {
+            if(singular_val(i) > tol) {
+                inv_singular(i) = T(1) / singular_val(i);
+            } else {
+                inv_singular(i) = T(0);
+            }
+        }
+
+        // calculate pseudo-inverse: V * S^+ * U^T
+        auto pinvA = V * inv_singular.asDiagonal() * U.transpose();
+
+        return PinvType(pinvA);
     }
 } // namespace robospace
 

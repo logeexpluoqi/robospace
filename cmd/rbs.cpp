@@ -1,0 +1,71 @@
+/**
+ * Author: luoqi
+ * Created Date: 2026-01-02 14:03:38
+ * Last Modified: 2026-01-02 15:14:53
+ * Modified By: luoqi at <**@****>
+ * Copyright (c) 2026 <*****>
+ * Description:
+ */
+
+#include <iostream>
+#include <string>
+#include "robospace/robospace.h"
+#include "utils/cmdmgr.hpp"
+
+static QShell &cli = QShellObj::obj();
+
+namespace rbs = robospace;
+
+static int args_e2r(int argc, char **argv)
+{
+    if((argc != 4) && (argc != 5)) {
+        cli.println("Usage: rbs e2r rx ry rz [order]");
+    }
+    rbs::VecX<3, double> eul = {
+        std::stod(argv[1]),
+        std::stod(argv[2]),
+        std::stod(argv[3]),
+    };
+    rbs::MatX<3, 3, double> R = rbs::MatX<3, 3, double>::Zero();
+    if(argc == 5) {
+        std::string order = std::string(argv[4]);
+        R = rbs::eul2rot<double, rbs::AngleUnit::DEG>(eul, order);
+    } else {
+        R = rbs::eul2rot<double, rbs::AngleUnit::DEG>(eul);
+    }
+    std::cout << "RotM:\r\n" << R << std::endl;
+    return 0;
+}
+
+static int args_trv2tr(int argc, char **argv)
+{
+    if(argc != 7) {
+        cli.print("Usage: rbs trv2tr x y z rx ry rz\n");
+    }
+    rbs::CPt trv = {
+        std::stod(argv[1]),
+        std::stod(argv[2]),
+        std::stod(argv[3]),
+        std::stod(argv[4]),
+        std::stod(argv[5]),
+        std::stod(argv[6]),
+    };
+    auto tr = rbs::trvec2tform<double, rbs::AngleUnit::DEG>(trv);
+    std::cout << " tr:\r\n" << tr << std::endl;
+    return 0;
+}
+
+static QShell::ArgsTable table[] = {
+    {"e2r", args_e2r, "Convert euler angles to rotation matrix"},
+    {"trv2tr", args_trv2tr, "Convert a translation vector to a transform matrix"},
+};
+
+static int cmd_rbs(int argc, char **argv)
+{
+    if(argc == 1) {
+        cli.args_help(table, sizeof(table));
+        return 0;
+    }
+    ARGS_TABLE_EXEC(cli, argc, argv, table);
+}
+CMD_EXPORT("rbs", cmd_rbs, "Robospace test command");

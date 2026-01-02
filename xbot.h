@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-12-12 13:54:40
- * Last Modified: 2025-12-31 09:00:11
+ * Last Modified: 2026-01-03 00:01:47
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -28,7 +28,7 @@ public:
     // rbs::MatX<6, 7, double> jacob(const rbs::VecX<7, double> &q) override;
 
 
-    rbs::VecX<7, double> ik(const rbs::CPt<double> &p, const std::string &order = "ZYX", double eps = 1e-3, int max_iter = 1000) override;
+    // rbs::VecX<7, double> ik(const rbs::CPt<double> &p, double eps = 1e-3, int max_iter = 1000, const std::string &order = "ZYX") override;
 };
 
 /**
