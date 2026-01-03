@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-11-27 00:39:34
- * Last Modified: 2026-01-03 01:41:6
+ * Last Modified: 2026-01-03 16:40:31
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -66,7 +66,7 @@ namespace robospace {
             if(j_start < 0 || j_start >= LINK_NUM || j_end <= 0 || j_end > LINK_NUM || j_start >= j_end) {
                 throw std::invalid_argument("j_start and j_end must be valid indices");
             }
-            
+
             for(int i = 0; i < LINK_NUM; i++) {
                 if(links_[i].jtype() == JointType::REVOLUTE) {
                     links_[i].theta(q(i), UNIT);
@@ -107,19 +107,20 @@ namespace robospace {
         /**
          * Forward kinematics
          * @param q joint angle vector, [q1, q2, ..., qn]
+         * @param settr whether to set the transformation matrix, default is false
          * @param order euler angle order, default is "ZYX"
-         * @return CPt<FP> end effector position, [x, y, z, ra, rb, rc]
+         * @return CPt<FP> end effector position, [x, y, z, rx, ry, rz]
          * @note The end effector position is in the world frame
          */
-        virtual CPt<FP> fk(const VecX<LINK_NUM, FP> &q, const bool settform = false, const std::string &order = "ZYX")
+        virtual CPt<FP> fk(const VecX<LINK_NUM, FP> &q, const bool settr = false, const std::string &order = "ZYX")
         {
             for(int i = 0; i < LINK_NUM; i++) {
                 if(!in_range(q(i), links_[i].qlim())) {
-                    throw std::invalid_argument("q(" + std::to_string(i) + ") is out of range [" + std::to_string(links_[i].qlim()(0)) + ", " + std::to_string(links_[i].qlim()(1)) + "]"); 
+                    throw std::invalid_argument("q(" + std::to_string(i) + ") is out of range [" + std::to_string(links_[i].qlim()(0)) + ", " + std::to_string(links_[i].qlim()(1)) + "]");
                 }
             }
             auto T = tr(q, 0, LINK_NUM);
-            if(settform) {
+            if(settr) {
                 T_ = T;
             }
             return tform2trvec<FP, UNIT>(T, order);
@@ -128,8 +129,8 @@ namespace robospace {
         /**
          * @brief inverse kinematics, using Adaptive Damped Least Squares
          *
-         * @param pt end effector position, [x, y, z, ra, rb, rc]
-         * @param eps tolerance, default is 1e-6
+         * @param pt end effector position, [x, y, z, rx, ry, rz]
+         * @param tol tolerance, default is 1e-6
          * @param max_iter maximum iteration number, default is 1000
          * @param order euler angle order, default is "ZYX"
          * @return VecX<LINK_NUM, FP> joint angle vector, [q1, q2, ..., qn]
@@ -140,12 +141,36 @@ namespace robospace {
          * 3. Damping increases near singularities (high condition number)
          * 4. Step size control to ensure monotonic convergence
          */
-        virtual VecX<LINK_NUM, FP> ik(const CPt<FP> &pt, FP eps = 1e-6, int max_iter = 1000, const std::string &order = "ZYX")
+        virtual VecX<LINK_NUM, FP> ik(const CPt<FP> &pt, FP tol = 1e-6, int max_iter = 1000, const std::string &order = "ZYX")
         {
             VecX<LINK_NUM, FP> q = joints();
-
-            CPt<FP> p_cur = fk(q, false, order);
+            int iter = 0;
+            FP lambda0 = 0.1, epsilon = 1e-6;
             
+            while(true) {
+                CPt<FP> p_cur = fk(q, false, order);
+
+                auto err = pt - p_cur;
+                if(err.norm() < tol) {
+                    return q;
+                }
+
+                auto J = jacob(q, false);
+                
+                auto JtJ = J.transpose() * J;
+                auto I = MatX<LINK_NUM, LINK_NUM, FP>::Identity();
+
+                FP lambda = lambda0 * err.norm() / (err.norm() + epsilon);
+
+                auto dq = (JtJ + lambda * lambda * I).inverse() * J.transpose() * err;
+
+                q += dq;
+
+                if(iter++ >= max_iter) {
+                    throw std::invalid_argument("Inverse kinematics failed to converge, error norm: " + std::to_string(err.norm()));
+                    return joints();
+                }
+            }
 
             return q;
         }
@@ -156,17 +181,17 @@ namespace robospace {
          * @tparam LINK_NUM link number of the jacobian matrix
          * @tparam FP floating point type
          * @param q joint angle or position vector, [q1, q2, ..., qn]
-         * @param settform set the transformation matrix, default is false
+         * @param settr whether to set the transformation matrix, default is false
          * @return MatX<DOF, LINK_NUM, FP> jacobian matrix
          */
-        virtual MatX<DOF, LINK_NUM, FP> jacob(const VecX<LINK_NUM, FP> &q, const bool settform = false)
+        virtual MatX<DOF, LINK_NUM, FP> jacob(const VecX<LINK_NUM, FP> &q, const bool settr = false)
         {
             for(int i = 0; i < LINK_NUM; i++) {
                 if(!in_range(q(i), links_[i].qlim())) {
-                    throw std::invalid_argument("q(" + std::to_string(i) + ") is out of range [" + std::to_string(links_[i].qlim()(0)) + ", " + std::to_string(links_[i].qlim()(1)) + "]"); 
+                    throw std::invalid_argument("q(" + std::to_string(i) + ") is out of range [" + std::to_string(links_[i].qlim()(0)) + ", " + std::to_string(links_[i].qlim()(1)) + "]");
                 }
             }
-            
+
             MatX<DOF, LINK_NUM, FP> J = MatX<DOF, LINK_NUM, FP>::Zero();
 
             // Update links with current joint angles
@@ -238,7 +263,7 @@ namespace robospace {
                 }
             }
 
-            if(settform) {
+            if(settr) {
                 T_ = T0_i[LINK_NUM];
             }
 
@@ -269,7 +294,7 @@ namespace robospace {
         {
             for(int i = 0; i < LINK_NUM; i++) {
                 if(!in_range(q(i), links_[i].qlim())) {
-                    throw std::invalid_argument("q(" + std::to_string(i) + ") is out of range [" + std::to_string(links_[i].qlim()(0)) + ", " + std::to_string(links_[i].qlim()(1)) + "]"); 
+                    throw std::invalid_argument("q(" + std::to_string(i) + ") is out of range [" + std::to_string(links_[i].qlim()(0)) + ", " + std::to_string(links_[i].qlim()(1)) + "]");
                 }
             }
             for(int i = 0; i < LINK_NUM; i++) {
