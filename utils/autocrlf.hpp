@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-10-09 16:10:25
- * Last Modified: 2025-12-01 09:42:8
+ * Last Modified: 2026-01-03 16:52:48
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -20,6 +20,7 @@ public:
     {
         orgbuf = std::cout.rdbuf();  // save original buffer
         std::cout.rdbuf(this);       // set current object as cout's new buffer
+        std::cerr.rdbuf(this);       // set current object as cerr's new buffer
     }
 
     ~StreamAutoCRLF() 
