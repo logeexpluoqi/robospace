@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-11-27 00:39:34
- * Last Modified: 2026-01-04 11:00:52
+ * Last Modified: 2026-01-04 23:06:49
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -68,28 +68,28 @@ namespace robospace {
                 throw std::invalid_argument("j_start and j_end must be valid indices");
             }
 
-            for(int i = 0; i < LINK_NUM; i++) {
-                if(links_[i].jtype() == JointType::REVOLUTE) {
-                    links_[i].theta(q(i), UNIT);
-                } else {
-                    links_[i].d(q(i));
-                }
-            }
             MatX<4, 4, FP> T = MatX<4, 4, FP>::Identity();
             MatX<4, 4, FP> Ti_i1;
             int i = 0;
             for(auto &link : links_) {
-                if(i < j_start || i >= j_end) {
+                if((i < j_start) || (i >= j_end)) {
                     i++;
                     continue;
                 }
-                i++;
-                FP alpha = link.alpha(AngleUnit::RAD), a = link.a(), d = link.d(), theta = link.theta(AngleUnit::RAD);
 
-                if(link.jtype() == JointType::REVOLUTE) {
+                FP alpha = link.alpha(AngleUnit::RAD), a = link.a(), d = 0.0, theta = 0.0;
+
+                if(links_[i].jtype() == JointType::REVOLUTE) {
+                    if(UNIT == AngleUnit::DEG) {
+                        theta = deg2rad(q(i));
+                    }
+
                     theta += link.offset(AngleUnit::RAD);
+                    d = link.d();
+
                 } else {
-                    d += link.offset();
+                    theta = link.theta(AngleUnit::RAD);
+                    d = q(i) + link.offset();
                 }
 
                 FP st = sin(theta), ct = cos(theta);
@@ -101,6 +101,7 @@ namespace robospace {
                     st *sa, ct *sa, ca, ca *d,
                     0, 0, 0, 1;
                 T = T * Ti_i1;
+                i++;
             }
             return T;
         }
@@ -122,7 +123,7 @@ namespace robospace {
                 } else {
                     q_(i) = fmod<FP>(q(i), static_cast<FP>(2 * EIGEN_PI));
                 }
-                
+
                 if(!in_range(q_(i), links_[i].qlim())) {
                     throw std::invalid_argument("q(" + std::to_string(i) + ") is out of range [" + std::to_string(links_[i].qlim()(0)) + ", " + std::to_string(links_[i].qlim()(1)) + "]");
                 }
@@ -137,9 +138,11 @@ namespace robospace {
         /**
          * @brief inverse kinematics, using Adaptive Damped Least Squares
          *
-         * @param pt end effector position, [x, y, z, rx, ry, rz]
+         * @param pt target end effector position, [x, y, z, rx, ry, rz]
+         * @param q0 initial guess joint angle vector, [q1, q2, ..., qn]
          * @param tol tolerance, default is 1e-6
          * @param max_iter maximum iteration number, default is 1000
+         * @param setj whether to set the joint angle vector, default is false
          * @param order euler angle order, default is "ZYX"
          * @return VecX<LINK_NUM, FP> joint angle vector, [q1, q2, ..., qn]
          *
@@ -149,13 +152,12 @@ namespace robospace {
          * 3. Damping increases near singularities (high condition number)
          * 4. Step size control to ensure monotonic convergence
          */
-        virtual VecX<LINK_NUM, FP> ik(const CPt<FP> &pt, FP tol = 1e-6, int max_iter = 1000, const std::string &order = "ZYX")
+        virtual VecX<LINK_NUM, FP> ik(const CPt<FP> &pt, const JPt<LINK_NUM, FP> &q0, const FP tol = 1e-6, const int max_iter = 1000, const std::string &order = "ZYX")
         {
-            VecX<LINK_NUM, FP> q0 = joints();
             VecX<LINK_NUM, FP> q = q0;
             int iter = 0;
             FP lambda0 = 0.1, epsilon = 1e-6;
-            
+
             while(true) {
                 CPt<FP> p_cur = fk(q, false, order);
 
@@ -165,7 +167,7 @@ namespace robospace {
                 }
 
                 auto J = jacob(q, false);
-                
+
                 auto JtJ = J.transpose() * J;
                 auto I = MatX<LINK_NUM, LINK_NUM, FP>::Identity();
 
@@ -176,12 +178,22 @@ namespace robospace {
                 q += dq;
 
                 if(iter++ >= max_iter) {
-                    joints(q0);
                     throw std::invalid_argument("Inverse kinematics failed to converge, error norm: " + std::to_string(err.norm()));
-                    return q0;
+                    q = q0;
+                    return q;
                 }
             }
 
+            return q;
+        }
+        
+        virtual VecX<LINK_NUM, FP> ik(const CPt<FP> &pt, const FP tol = 1e-6, const int max_iter = 1000, const bool setj = false, const std::string &order = "ZYX")
+        {
+            VecX<LINK_NUM, FP> q0 = joints();
+            auto q = ik(pt, q0, tol, max_iter, order);
+            if(setj) {
+                joints(q);
+            }
             return q;
         }
 
@@ -210,15 +222,6 @@ namespace robospace {
 
             MatX<DOF, LINK_NUM, FP> J = MatX<DOF, LINK_NUM, FP>::Zero();
 
-            // Update links with current joint angles
-            for(int i = 0; i < LINK_NUM; i++) {
-                if(links_[i].jtype() == JointType::REVOLUTE) {
-                    links_[i].theta(q_(i), UNIT);
-                } else {
-                    links_[i].d(q_(i));
-                }
-            }
-
             // Initialize transformation matrices
             MatX<4, 4, FP> T0_i[LINK_NUM + 1];
             T0_i[0] = MatX<4, 4, FP>::Identity();
@@ -227,13 +230,20 @@ namespace robospace {
             for(int i = 0; i < LINK_NUM; i++) {
                 FP alpha = links_[i].alpha(AngleUnit::RAD);
                 FP a = links_[i].a();
-                FP d = links_[i].d();
-                FP theta = links_[i].theta(AngleUnit::RAD);
+
+                FP d, theta;
 
                 if(links_[i].jtype() == JointType::REVOLUTE) {
+                    if(UNIT == AngleUnit::DEG) {
+                        theta = deg2rad(q_(i));
+                    }
+
                     theta += links_[i].offset(AngleUnit::RAD);
+                    d = links_[i].d();
+
                 } else {
-                    d += links_[i].offset();
+                    theta = links_[i].theta(AngleUnit::RAD);
+                    d = q_(i) + links_[i].offset();
                 }
 
                 FP st = sin(theta), ct = cos(theta);

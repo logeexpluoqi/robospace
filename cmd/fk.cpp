@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-12-12 14:42:44
- * Last Modified: 2026-01-03 01:45:11
+ * Last Modified: 2026-01-04 22:37:44
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -19,7 +19,11 @@ namespace rbs = robospace;
 
 static int cmd_fk(int argc, char **argv)
 {
-    if(argc == 3) {
+    if(argc == 1) {
+        auto q = xbot.joints();
+        std::cout << " joints: " << q.transpose() << std::endl;
+        std::cout << " pose: " << xbot.fk(q).transpose() << std::endl;
+    } else if(argc == 3) {
         auto qn = std::stoi(argv[1]) - 1;
         if(qn < 0 || qn > 6) {
             cli.println("qn out of range");
@@ -30,14 +34,12 @@ static int cmd_fk(int argc, char **argv)
 
         q(qn) = angle;
         auto pose = xbot.fk(q, true);
-        cli.println("pose: %10.3f, %10.3f, %10.3f, %10.3f, %10.3f, %10.3f",
-            pose(0), pose(1), pose(2), pose(3), pose(4), pose(5));
+        std::cout << " pose: " << pose.transpose() << std::endl;
 
     } else if(argc == 8) {
         auto pose = xbot.fk({ std::stod(argv[1]), std::stod(argv[2]), std::stod(argv[3]), std::stod(argv[4]), std::stod(argv[5]), std::stod(argv[6]), std::stod(argv[7]) }, true);
         std::cout << "tr:\r\n" << xbot.tr() << std::endl;
-        cli.println("pose: %10.3f, %10.3f, %10.3f, %10.3f, %10.3f, %10.3f",
-            pose(0), pose(1), pose(2), pose(3), pose(4), pose(5));
+        std::cout << "pose: " << pose.transpose() << std::endl;
     } else {
         cli.println(" fk <q1 q2 q3 q4 q5 q6 q7>");
         cli.println(" fk <qn> <1-7>");

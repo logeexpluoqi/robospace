@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-12-12 14:40:8
- * Last Modified: 2026-01-03 01:15:45
+ * Last Modified: 2026-01-04 22:34:58
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -23,8 +23,24 @@ static int args_tform(int argc, char **argv)
     return 0;
 }
 
+static int cmd_jset(int argc, char **argv)
+{
+    if(argc == 1) {
+        cli.println("Usage: jset <q1> <q2> <q3> <q4> <q5> <q6> <q7>");
+        return 1;
+    }
+    rbs::JPt<7> q;
+    for(int i = 0; i < 7; i++) {
+        q(i) = std::stod(argv[i + 1]);
+    }
+    xbot.joints(q);
+    std::cout << " joints set: " << xbot.joints().transpose() << std::endl;
+    return 0;
+}
+
 static QShell::ArgsTable table[] = {
     {"tform", args_tform, "Transformation Matrix"},
+    {"jset", cmd_jset, "Set Joint Angles"},
 };
 
 static int cmd_xbot(int argc, char **argv)
