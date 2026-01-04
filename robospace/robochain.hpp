@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-11-27 00:39:34
- * Last Modified: 2026-01-03 16:40:31
+ * Last Modified: 2026-01-04 09:37:54
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -22,6 +22,7 @@ namespace robospace {
      * @tparam DOF degree of freedom
      * @tparam LINK_NUM link number of links in the chain
      * @tparam FP floating point type
+     * @param UNIT angle unit, default is DEG
      */
     template <int DOF, int LINK_NUM, typename FP = double, AngleUnit UNIT = AngleUnit::DEG>
     class RoboChain {

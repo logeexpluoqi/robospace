@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-12-05 00:43:23
- * Last Modified: 2026-01-03 01:43:8
+ * Last Modified: 2026-01-04 09:34:53
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -11,7 +11,6 @@
 #define _ROBOMATH_HPP_
 
 #include <Eigen/Dense>
-#include <limits>
 #include "robotype.h"
 
 namespace robospace {
@@ -89,6 +88,72 @@ namespace robospace {
     T clip(const T x, const VecX<2, T> &lim)
     {
         return std::max(lim(0), std::min(lim(1), x));
+    }
+    
+    /**
+     * @brief Convert a quaternion to a euler angle vector
+     *
+     * @tparam T Number type
+     * @param UNIT Angle unit, default is DEG
+     * @param q Quaternion
+     * @param order Euler angle order, default is "ZYX"
+     * @return VecX<3, T> Euler angle vector, [rx, ry, rz]
+     */
+    template<typename T = double, AngleUnit UNIT = AngleUnit::DEG>
+    VecX<4, T> quat2eul(const VecX<4, T> &q, const std::string &order = "ZYX")
+    {
+        MatX<3, 3, T> R = q.toRotationMatrix();
+        VecX<3, T> eul = rot2eul(R, order);
+        if(UNIT == AngleUnit::DEG) {
+            eul = rad2deg<3, T>(eul);
+        }
+        return eul;
+    }
+
+    /**
+     * @brief Convert a euler angle vector to a quaternion
+     *
+     * @tparam T Number type
+     * @tparam UNIT Angle unit, default is DEG
+     * @param eul Euler angle vector, [rx, ry, rz]
+     * @param order Euler angle order, default is "ZYX"
+     * @return VecX<4, T> Quaternion
+     */
+    template<typename T = double, AngleUnit UNIT = AngleUnit::DEG>
+    MatX<3, 3, T> eul2quat(const VecX<3, T> &eul, const std::string &order = "ZYX")
+    {
+        VecX<3, T> eul_ = eul;
+        if(UNIT == AngleUnit::DEG) {
+            eul_ = deg2rad<3, T>(eul);
+        }
+        MatX<3, 3, T> R = eul2rot(eul_, order);
+        return R.toRotationQuaternion();
+    }
+
+    /**
+     * @brief Convert a quaternion to a rotation matrix
+     *
+     * @tparam T Number type
+     * @param q Quaternion
+     * @return MatX<3, 3, T> Rotation matrix
+     */
+    template<typename T = double>
+    MatX<3, 3, T> quat2rot(const VecX<4, T> &q)
+    {
+        return q.toRotationMatrix();
+    }
+
+    /**
+     * @brief Convert a rotation matrix to a quaternion
+     *
+     * @tparam T Number type
+     * @param R Rotation matrix
+     * @return VecX<4, T> Quaternion
+     */
+    template<typename T = double>
+    VecX<4, T> rot2quat(const MatX<3, 3, T> &R)
+    {
+        return R.toRotationQuaternion();
     }
 
     /**
