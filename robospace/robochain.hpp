@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-11-27 00:39:34
- * Last Modified: 2026-01-04 23:06:49
+ * Last Modified: 2026-01-04 23:50:51
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -303,12 +303,12 @@ namespace robospace {
          * @tparam FP floating point type
          * @param q joint angle or position vector, [q1, q2, ..., qn]
          * @param eps tolerance for pseudo-inverse, default is 1e-6
-         * @param settform set the transformation matrix, default is false
+         * @param settr set the transformation matrix, default is false
          * @return MatX<LINK_NUM, DOF, FP> pseudo-inverse of the jacobian matrix
          */
-        MatX<LINK_NUM, DOF, FP> pinvjacob(const VecX<LINK_NUM, FP> &q, const FP eps = std::numeric_limits<FP>::epsilon(), const bool settform = false)
+        MatX<LINK_NUM, DOF, FP> pinvjacob(const VecX<LINK_NUM, FP> &q, const FP eps = std::numeric_limits<FP>::epsilon(), const bool settr = false)
         {
-            return pinv(jacob(q, settform), eps);
+            return pinv(jacob(q, settr), eps);
         }
 
         /**
