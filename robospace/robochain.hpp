@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-11-27 00:39:34
- * Last Modified: 2026-01-04 09:37:54
+ * Last Modified: 2026-01-04 11:00:52
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -115,12 +115,19 @@ namespace robospace {
          */
         virtual CPt<FP> fk(const VecX<LINK_NUM, FP> &q, const bool settr = false, const std::string &order = "ZYX")
         {
+            auto q_ = q;
             for(int i = 0; i < LINK_NUM; i++) {
-                if(!in_range(q(i), links_[i].qlim())) {
+                if(UNIT == AngleUnit::DEG) {
+                    q_(i) = fmod<FP>(q(i), static_cast<FP>(360.0));
+                } else {
+                    q_(i) = fmod<FP>(q(i), static_cast<FP>(2 * EIGEN_PI));
+                }
+                
+                if(!in_range(q_(i), links_[i].qlim())) {
                     throw std::invalid_argument("q(" + std::to_string(i) + ") is out of range [" + std::to_string(links_[i].qlim()(0)) + ", " + std::to_string(links_[i].qlim()(1)) + "]");
                 }
             }
-            auto T = tr(q, 0, LINK_NUM);
+            auto T = tr(q_, 0, LINK_NUM);
             if(settr) {
                 T_ = T;
             }
@@ -144,7 +151,8 @@ namespace robospace {
          */
         virtual VecX<LINK_NUM, FP> ik(const CPt<FP> &pt, FP tol = 1e-6, int max_iter = 1000, const std::string &order = "ZYX")
         {
-            VecX<LINK_NUM, FP> q = joints();
+            VecX<LINK_NUM, FP> q0 = joints();
+            VecX<LINK_NUM, FP> q = q0;
             int iter = 0;
             FP lambda0 = 0.1, epsilon = 1e-6;
             
@@ -168,8 +176,9 @@ namespace robospace {
                 q += dq;
 
                 if(iter++ >= max_iter) {
+                    joints(q0);
                     throw std::invalid_argument("Inverse kinematics failed to converge, error norm: " + std::to_string(err.norm()));
-                    return joints();
+                    return q0;
                 }
             }
 
@@ -187,8 +196,14 @@ namespace robospace {
          */
         virtual MatX<DOF, LINK_NUM, FP> jacob(const VecX<LINK_NUM, FP> &q, const bool settr = false)
         {
+            auto q_ = q;
             for(int i = 0; i < LINK_NUM; i++) {
-                if(!in_range(q(i), links_[i].qlim())) {
+                if(UNIT == AngleUnit::DEG) {
+                    q_(i) = fmod<FP>(q(i), static_cast<FP>(360.0));
+                } else {
+                    q_(i) = fmod<FP>(q(i), static_cast<FP>(2 * EIGEN_PI));
+                }
+                if(!in_range(q_(i), links_[i].qlim())) {
                     throw std::invalid_argument("q(" + std::to_string(i) + ") is out of range [" + std::to_string(links_[i].qlim()(0)) + ", " + std::to_string(links_[i].qlim()(1)) + "]");
                 }
             }
@@ -198,9 +213,9 @@ namespace robospace {
             // Update links with current joint angles
             for(int i = 0; i < LINK_NUM; i++) {
                 if(links_[i].jtype() == JointType::REVOLUTE) {
-                    links_[i].theta(q(i), UNIT);
+                    links_[i].theta(q_(i), UNIT);
                 } else {
-                    links_[i].d(q(i));
+                    links_[i].d(q_(i));
                 }
             }
 
@@ -293,16 +308,22 @@ namespace robospace {
          */
         void joints(const VecX<LINK_NUM, FP> &q)
         {
+            auto q_ = q;
             for(int i = 0; i < LINK_NUM; i++) {
-                if(!in_range(q(i), links_[i].qlim())) {
+                if(UNIT == AngleUnit::DEG) {
+                    q_(i) = fmod<FP>(q(i), static_cast<FP>(360.0));
+                } else {
+                    q_(i) = fmod<FP>(q(i), static_cast<FP>(2 * EIGEN_PI));
+                }
+                if(!in_range(q_(i), links_[i].qlim())) {
                     throw std::invalid_argument("q(" + std::to_string(i) + ") is out of range [" + std::to_string(links_[i].qlim()(0)) + ", " + std::to_string(links_[i].qlim()(1)) + "]");
                 }
             }
             for(int i = 0; i < LINK_NUM; i++) {
                 if(links_[i].jtype() == JointType::REVOLUTE) {
-                    links_[i].theta(q(i), UNIT);
+                    links_[i].theta(q_(i), UNIT);
                 } else {
-                    links_[i].d(q(i));
+                    links_[i].d(q_(i));
                 }
             }
         }

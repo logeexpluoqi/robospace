@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-12-05 00:43:23
- * Last Modified: 2026-01-04 09:34:53
+ * Last Modified: 2026-01-04 10:34:19
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -61,6 +61,19 @@ namespace robospace {
     constexpr auto rad2deg(const VecX<N, T> &rad) -> VecX<N, T>
     {
         return rad * 180.0 / M_PI;
+    }
+    
+    /**
+     * @brief Calculate the modulus of a number
+     *
+     * @param x Number
+     * @param y Modulus
+     * @return T Modulus of x
+     */
+    template<typename T = double>
+    constexpr auto fmod(const T x, const T y) -> T
+    {
+        return std::fmod(x, y);
     }
 
     /**

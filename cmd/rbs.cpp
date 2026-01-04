@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2026-01-02 14:03:38
- * Last Modified: 2026-01-02 15:14:53
+ * Last Modified: 2026-01-04 10:35:53
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2026 <*****>
  * Description:
@@ -55,9 +55,22 @@ static int args_trv2tr(int argc, char **argv)
     return 0;
 }
 
+static int args_fmod(int argc, char **argv)
+{
+    if(argc != 3) {
+        cli.println("Usage: rbs fmod x y");
+    }
+    double x = std::stod(argv[1]);
+    double y = std::stod(argv[2]);
+    double z = rbs::fmod<double>(x, y);
+    std::cout << " fmod(" << x << ", " << y << ") = " << z << std::endl;
+    return 0;
+}
+
 static QShell::ArgsTable table[] = {
     {"e2r", args_e2r, "Convert euler angles to rotation matrix"},
     {"trv2tr", args_trv2tr, "Convert a translation vector to a transform matrix"},
+    {"fmod", args_fmod, "Modulus of a floating point number"},
 };
 
 static int cmd_rbs(int argc, char **argv)
