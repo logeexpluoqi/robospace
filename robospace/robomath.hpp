@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-12-05 00:43:23
- * Last Modified: 2026-01-04 10:34:19
+ * Last Modified: 2026-01-14 16:49:5
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -183,17 +183,15 @@ namespace robospace {
         if((order == "ZYX") || (order == "zyx")) {
             eul = R.canonicalEulerAngles(2, 1, 0); // Z-Y-X
         } else if((order == "XYZ") || (order == "xyz")) {
-            eul = R.canonicalEulerAngles(0, 1, 2); // Z-Y-X
+            eul = R.canonicalEulerAngles(0, 1, 2); // X-Y-Z
         } else if((order == "YXZ") || (order == "yxz")) {
-            eul = R.canonicalEulerAngles(1, 2, 0); // Y-Z-X
-        } else if((order == "YZX") || (order == "yzx")) {
             eul = R.canonicalEulerAngles(1, 0, 2); // Y-X-Z
+        } else if((order == "YZX") || (order == "yzx")) {
+            eul = R.canonicalEulerAngles(1, 2, 0); // Y-Z-X
         } else if((order == "XZY") || (order == "xzy")) {
             eul = R.canonicalEulerAngles(0, 2, 1); // X-Z-Y
         } else if((order == "ZXY") || (order == "zxy")) {
             eul = R.canonicalEulerAngles(2, 0, 1); // Z-X-Y
-        } else if((order == "ZYZ") || (order == "zyz")) {
-            eul = R.canonicalEulerAngles(2, 1, 2); // Z-Y-Z
         } else {
             throw std::runtime_error("Invalid euler angle order");
         }
@@ -231,13 +229,13 @@ namespace robospace {
         } else if((order == "YXZ") || (order == "yxz")) {
             R =
                 Eigen::AngleAxis(eul_(1), VecX<3, T>::UnitY()) *
-                Eigen::AngleAxis(eul_(2), VecX<3, T>::UnitZ()) *
-                Eigen::AngleAxis(eul_(0), VecX<3, T>::UnitX()).toRotationMatrix();
+                Eigen::AngleAxis(eul_(0), VecX<3, T>::UnitX()) *
+                Eigen::AngleAxis(eul_(2), VecX<3, T>::UnitZ()).toRotationMatrix();
         } else if((order == "YZX") || (order == "yzx")) {
             R =
                 Eigen::AngleAxis(eul_(1), VecX<3, T>::UnitY()) *
-                Eigen::AngleAxis(eul_(2), VecX<3, T>::UnitX()) *
-                Eigen::AngleAxis(eul_(0), VecX<3, T>::UnitZ()).toRotationMatrix();
+                Eigen::AngleAxis(eul_(2), VecX<3, T>::UnitZ()) *
+                Eigen::AngleAxis(eul_(0), VecX<3, T>::UnitX()).toRotationMatrix();
         } else if((order == "XZY") || (order == "xzy")) {
             R =
                 Eigen::AngleAxis(eul_(0), VecX<3, T>::UnitX()) *
@@ -248,11 +246,6 @@ namespace robospace {
                 Eigen::AngleAxis(eul_(2), VecX<3, T>::UnitZ()) *
                 Eigen::AngleAxis(eul_(0), VecX<3, T>::UnitX()) *
                 Eigen::AngleAxis(eul_(1), VecX<3, T>::UnitY()).toRotationMatrix();
-        } else if((order == "ZYZ") || (order == "zyz")) {
-            R =
-                Eigen::AngleAxis(eul_(2), VecX<3, T>::UnitZ()) *
-                Eigen::AngleAxis(eul_(1), VecX<3, T>::UnitY()) *
-                Eigen::AngleAxis(eul_(0), VecX<3, T>::UnitZ()).toRotationMatrix();
         } else {
             throw std::runtime_error("Invalid euler angle order");
         }
