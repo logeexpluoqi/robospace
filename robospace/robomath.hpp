@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-12-05 00:43:23
- * Last Modified: 2026-01-14 16:49:5
+ * Last Modified: 2026-01-14 16:52:5
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -272,13 +272,11 @@ namespace robospace {
         } else if((order == "YXZ") || (order == "yxz")) {
             p.template block<3, 1>(3, 0) = VecX<3, T>{ p(4), p(3), p(5) };
         } else if((order == "YZX") || (order == "yzx")) {
-            p.template block<3, 1>(3, 0) = VecX<3, T>{ p(5), p(3), p(4) };
+            p.template block<3, 1>(3, 0) = VecX<3, T>{ p(4), p(5), p(3) };
         } else if((order == "XZY") || (order == "xzy")) {
             p.template block<3, 1>(3, 0) = VecX<3, T>{ p(3), p(5), p(4) };
         } else if((order == "ZXY") || (order == "zxy")) {
-            p.template block<3, 1>(3, 0) = VecX<3, T>{ p(4), p(5), p(3) };
-        } else if((order == "ZYZ") || (order == "zyz")) {
-            p.template block<3, 1>(3, 0) = VecX<3, T>{ p(5), p(4), p(3) };
+            p.template block<3, 1>(3, 0) = VecX<3, T>{ p(5), p(3), p(4) };
         } else {
             throw std::runtime_error("Invalid euler angle order");
         }
