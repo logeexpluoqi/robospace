@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-12-05 00:43:23
- * Last Modified: 2026-01-14 16:52:5
+ * Last Modified: 2026-04-06 21:53:7
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -62,7 +62,7 @@ namespace robospace {
     {
         return rad * 180.0 / M_PI;
     }
-    
+
     /**
      * @brief Calculate the modulus of a number
      *
@@ -85,7 +85,7 @@ namespace robospace {
      * @return false If x is not in range
      */
     template<typename T = double>
-    bool in_range(const T x,  const VecX<2, T> &lim)
+    bool in_range(const T x, const VecX<2, T> &lim)
     {
         return (x >= lim(0)) && (x <= lim(1));
     }
@@ -102,7 +102,7 @@ namespace robospace {
     {
         return std::max(lim(0), std::min(lim(1), x));
     }
-    
+
     /**
      * @brief Convert a quaternion to a euler angle vector
      *
@@ -217,34 +217,22 @@ namespace robospace {
         }
         MatX<3, 3, T> R = MatX<3, 3, T>::Identity();
         if((order == "ZYX") || (order == "zyx")) {
-            R =
-                Eigen::AngleAxis(eul_(2), VecX<3, T>::UnitZ()) *
-                Eigen::AngleAxis(eul_(1), VecX<3, T>::UnitY()) *
+            R = Eigen::AngleAxis(eul_(2), VecX<3, T>::UnitZ()) * Eigen::AngleAxis(eul_(1), VecX<3, T>::UnitY()) *
                 Eigen::AngleAxis(eul_(0), VecX<3, T>::UnitX()).toRotationMatrix();
         } else if((order == "XYZ") || (order == "xyz")) {
-            R =
-                Eigen::AngleAxis(eul_(0), VecX<3, T>::UnitX()) *
-                Eigen::AngleAxis(eul_(1), VecX<3, T>::UnitY()) *
+            R = Eigen::AngleAxis(eul_(0), VecX<3, T>::UnitX()) * Eigen::AngleAxis(eul_(1), VecX<3, T>::UnitY()) *
                 Eigen::AngleAxis(eul_(2), VecX<3, T>::UnitZ()).toRotationMatrix();
         } else if((order == "YXZ") || (order == "yxz")) {
-            R =
-                Eigen::AngleAxis(eul_(1), VecX<3, T>::UnitY()) *
-                Eigen::AngleAxis(eul_(0), VecX<3, T>::UnitX()) *
+            R = Eigen::AngleAxis(eul_(1), VecX<3, T>::UnitY()) * Eigen::AngleAxis(eul_(0), VecX<3, T>::UnitX()) *
                 Eigen::AngleAxis(eul_(2), VecX<3, T>::UnitZ()).toRotationMatrix();
         } else if((order == "YZX") || (order == "yzx")) {
-            R =
-                Eigen::AngleAxis(eul_(1), VecX<3, T>::UnitY()) *
-                Eigen::AngleAxis(eul_(2), VecX<3, T>::UnitZ()) *
+            R = Eigen::AngleAxis(eul_(1), VecX<3, T>::UnitY()) * Eigen::AngleAxis(eul_(2), VecX<3, T>::UnitZ()) *
                 Eigen::AngleAxis(eul_(0), VecX<3, T>::UnitX()).toRotationMatrix();
         } else if((order == "XZY") || (order == "xzy")) {
-            R =
-                Eigen::AngleAxis(eul_(0), VecX<3, T>::UnitX()) *
-                Eigen::AngleAxis(eul_(2), VecX<3, T>::UnitZ()) *
+            R = Eigen::AngleAxis(eul_(0), VecX<3, T>::UnitX()) * Eigen::AngleAxis(eul_(2), VecX<3, T>::UnitZ()) *
                 Eigen::AngleAxis(eul_(1), VecX<3, T>::UnitY()).toRotationMatrix();
         } else if((order == "ZXY") || (order == "zxy")) {
-            R =
-                Eigen::AngleAxis(eul_(2), VecX<3, T>::UnitZ()) *
-                Eigen::AngleAxis(eul_(0), VecX<3, T>::UnitX()) *
+            R = Eigen::AngleAxis(eul_(2), VecX<3, T>::UnitZ()) * Eigen::AngleAxis(eul_(0), VecX<3, T>::UnitX()) *
                 Eigen::AngleAxis(eul_(1), VecX<3, T>::UnitY()).toRotationMatrix();
         } else {
             throw std::runtime_error("Invalid euler angle order");
@@ -334,7 +322,8 @@ namespace robospace {
      * @return MatX<Derived::ColsAtCompileTime, Derived::RowsAtCompileTime, T> Pseudo-inverse of mat
      */
     template<typename T = double, typename Derived>
-    auto pinv(const Eigen::MatrixBase<Derived> &mat, T eps = std::numeric_limits<T>::epsilon()) -> MatX<Derived::ColsAtCompileTime, Derived::RowsAtCompileTime, T>
+    auto pinv(const Eigen::MatrixBase<Derived> &mat, T eps = std::numeric_limits<T>::epsilon())
+            -> MatX<Derived::ColsAtCompileTime, Derived::RowsAtCompileTime, T>
     {
         constexpr int cols = Derived::ColsAtCompileTime;
         constexpr int rows = Derived::RowsAtCompileTime;
@@ -342,9 +331,8 @@ namespace robospace {
 
         Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic> A = mat.template cast<T>();
 
-        Eigen::JacobiSVD<Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic>> svd(
-            A, Eigen::ComputeThinU | Eigen::ComputeThinV
-        );
+        Eigen::JacobiSVD<Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic>> svd(A, Eigen::ComputeThinU |
+                                                                                          Eigen::ComputeThinV);
 
         auto singular_val = svd.singularValues();
         auto U = svd.matrixU();

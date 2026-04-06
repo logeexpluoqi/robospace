@@ -15,7 +15,6 @@
 #include <stdlib.h>
 #include <unistd.h>
 #endif
-#include <iterator>
 #include <cstdarg>
 #include "qshell.h"
 
@@ -55,7 +54,6 @@ int keyboard_getch()
 
     SetConsoleMode(hStdin, mode & ~(ENABLE_LINE_INPUT | ENABLE_ECHO_INPUT));
 
-
     DWORD result = WaitForSingleObject(hStdin, 5);
     if(result == WAIT_OBJECT_0) {
         if(_kbhit()) {
@@ -81,7 +79,6 @@ QShell::~QShell()
 {
     for(auto it = cmds_addr.begin(); it != cmds_addr.end(); ++it) {
         QCliCmd *cmd = (QCliCmd *)(*it);
-        qcli_del(&cli, cmd);
         delete cmd;
     }
     cmds_addr.clear();
@@ -102,7 +99,7 @@ int QShell::start()
     }
 
     thr = std::thread(&QShell::exec, this);
-    
+
     return 0;
 }
 
@@ -211,7 +208,7 @@ int QShell::cmd_del(const char *name)
     }
 
     QCliCmd *cmd = qcli_find(&cli, name);
-    if(qcli_del(&cli, cmd) == 0) {
+    if(qcli_del(&cli, name) == 0) {
         for(auto it = cmds_addr.begin(); it != cmds_addr.end(); ++it) {
             if(*it == (uintptr_t)cmd) {
                 cmds_addr.erase(it);
@@ -222,6 +219,27 @@ int QShell::cmd_del(const char *name)
     }
 
     return 0;
+}
+
+int QShell::cmd_sub_add(const char *parent_name, const char *subcmd_name, QShellCmdHandler handler, const char *usage)
+{
+    if(parent_name == nullptr || subcmd_name == nullptr || handler == nullptr || usage == nullptr) {
+        return -1;
+    }
+
+    QCliCmd *parent = qcli_find(&cli, parent_name);
+    if(parent == nullptr) {
+        return -1;
+    }
+
+    QCliCmd *subcmd = new QCliCmd;
+    int ret = qcli_sub_add(parent, subcmd, subcmd_name, handler, usage);
+    if(ret != 0) {
+        delete subcmd;
+        return ret;
+    }
+    cmds_addr.push_back((uintptr_t)subcmd);
+    return ret;
 }
 
 int QShell::echo(std::string str)
@@ -251,11 +269,11 @@ void QShell::exec()
         if(c == 3) { // ctrl+c
             cli.print("\33[2K");
             cli.print("\033[H\033[J");
-            cli.print("\r\n -Q$hell Exit-\r\n");
+            cli.print("\r\n -QSH EXIT-\r\n");
             break;
         }
 
-    #ifdef _WIN32
+#ifdef _WIN32
         if(c == 0xe0) {
             qcli_exec(&cli, c);
             int next_c = 0;
@@ -277,7 +295,7 @@ void QShell::exec()
         } else {
             qcli_exec(&cli, c);
         }
-    #else
+#else
         if(c == 27) {
             qcli_exec(&cli, c);
             int next_c1 = keyboard_getch();
@@ -294,7 +312,7 @@ void QShell::exec()
         } else {
             qcli_exec(&cli, c);
         }
-    #endif
+#endif
         c = (c == 127) ? 8 : c;
         std::this_thread::sleep_for(std::chrono::milliseconds(5));
     }
@@ -323,22 +341,13 @@ int QShell::args_help(ArgsTable *table, size_t sz)
     }
 
     for(size_t i = 0; i < n; i++) {
-        cli.print(" -%-*s  %s\r\n", l, table[i].name, table[i].usage);
+        cli.print(" :%-*s  %s\r\n", l, table[i].name, table[i].usage);
     }
     return 0;
 }
 
-int QShell::args_exec(int argc, char **argv, const ArgsTable *table, size_t table_size)
-{
-    return qcli_args(argc, argv, table, table_size);
-}
+int QShell::args_exec(int argc, char **argv, const ArgsTable *table, size_t table_size) { return qcli_args_trick(argc, argv, table, table_size); }
 
-void QShell::title(void)
-{
-    qcli_title(&cli);
-}
+void QShell::title(void) { qcli_title(&cli); }
 
-void QShell::exit_hook_set(Hook hook)
-{
-    on_exit = hook;
-}
+void QShell::exit_hook_set(Hook hook) { on_exit = hook; }

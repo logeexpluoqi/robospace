@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-11-27 00:39:4
- * Last Modified: 2025-12-30 10:18:21
+ * Last Modified: 2026-04-06 21:52:53
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -21,8 +21,9 @@ namespace robospace {
      * @param B input p x q Matrix
      * @return m*p x n*q Matrix
      */
-    template<typename DerivedA, typename DerivedB> Eigen::Matrix<typename DerivedA::Scalar, Eigen::Dynamic, Eigen::Dynamic>
-    kron(const Eigen::MatrixBase<DerivedA> &A, const Eigen::MatrixBase<DerivedB> &B)
+    template<typename DerivedA, typename DerivedB>
+    Eigen::Matrix<typename DerivedA::Scalar, Eigen::Dynamic, Eigen::Dynamic> kron(const Eigen::MatrixBase<DerivedA> &A,
+                                                                                  const Eigen::MatrixBase<DerivedB> &B)
     {
         using Scalar = typename DerivedA::Scalar;
         int rows = A.rows() * B.rows();
@@ -49,13 +50,10 @@ namespace robospace {
      * @return Mi, a (m*p) x (n*q*2) matrix
      */
     template<typename DerivedA, typename DerivedB>
-    auto vecmat(const Eigen::MatrixBase<DerivedA> &Ai,
-        const Eigen::MatrixBase<DerivedB> &Bi)
+    auto vecmat(const Eigen::MatrixBase<DerivedA> &Ai, const Eigen::MatrixBase<DerivedB> &Bi)
     {
-        using Scalar = typename Eigen::ScalarBinaryOpTraits<
-            typename DerivedA::Scalar,
-            typename DerivedB::Scalar
-        >::ReturnType;
+        using Scalar =
+                typename Eigen::ScalarBinaryOpTraits<typename DerivedA::Scalar, typename DerivedB::Scalar>::ReturnType;
 
         const Eigen::Index arows = Ai.rows();
         const Eigen::Index acols = Ai.cols();
@@ -67,8 +65,7 @@ namespace robospace {
         auto Ia = Eigen::Matrix<Scalar, Eigen::Dynamic, Eigen::Dynamic>::Identity(arows, arows);
         auto Ib = Eigen::Matrix<Scalar, Eigen::Dynamic, Eigen::Dynamic>::Identity(brows, brows);
 
-        Mi << kron(Ia, Ai.template cast<Scalar>()),
-            -kron(Bi.transpose().template cast<Scalar>(), Ib);
+        Mi << kron(Ia, Ai.template cast<Scalar>()), -kron(Bi.transpose().template cast<Scalar>(), Ib);
 
         return Mi;
     }

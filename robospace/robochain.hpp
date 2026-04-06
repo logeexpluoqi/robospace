@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-11-27 00:39:34
- * Last Modified: 2026-01-04 23:50:51
+ * Last Modified: 2026-04-06 21:53:28
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -24,7 +24,7 @@ namespace robospace {
      * @tparam FP floating point type
      * @param UNIT angle unit, default is DEG
      */
-    template <int DOF, int LINK_NUM, typename FP = double, AngleUnit UNIT = AngleUnit::DEG>
+    template<int DOF, int LINK_NUM, typename FP = double, AngleUnit UNIT = AngleUnit::DEG>
     class RoboChain {
     public:
         RoboChain() = default;
@@ -95,11 +95,7 @@ namespace robospace {
                 FP st = sin(theta), ct = cos(theta);
                 FP sa = sin(alpha), ca = cos(alpha);
 
-                Ti_i1 <<
-                    ct, -st, 0, a,
-                    st *ca, ct *ca, -sa, -sa * d,
-                    st *sa, ct *sa, ca, ca *d,
-                    0, 0, 0, 1;
+                Ti_i1 << ct, -st, 0, a, st * ca, ct * ca, -sa, -sa * d, st * sa, ct * sa, ca, ca * d, 0, 0, 0, 1;
                 T = T * Ti_i1;
                 i++;
             }
@@ -125,7 +121,9 @@ namespace robospace {
                 }
 
                 if(!in_range(q_(i), links_[i].qlim())) {
-                    throw std::invalid_argument("q(" + std::to_string(i) + ") is out of range [" + std::to_string(links_[i].qlim()(0)) + ", " + std::to_string(links_[i].qlim()(1)) + "]");
+                    throw std::invalid_argument("q(" + std::to_string(i) + ") is out of range [" +
+                                                std::to_string(links_[i].qlim()(0)) + ", " +
+                                                std::to_string(links_[i].qlim()(1)) + "]");
                 }
             }
             auto T = tr(q_, 0, LINK_NUM);
@@ -152,7 +150,11 @@ namespace robospace {
          * 3. Damping increases near singularities (high condition number)
          * 4. Step size control to ensure monotonic convergence
          */
-        virtual VecX<LINK_NUM, FP> ik(const CPt<FP> &pt, const JPt<LINK_NUM, FP> &q0, const FP tol = 1e-6, const int max_iter = 1000, const std::string &order = "ZYX")
+        virtual VecX<LINK_NUM, FP> ik(const CPt<FP> &pt,
+                                      const JPt<LINK_NUM, FP> &q0,
+                                      const FP tol = 1e-6,
+                                      const int max_iter = 1000,
+                                      const std::string &order = "ZYX")
         {
             VecX<LINK_NUM, FP> q = q0;
             int iter = 0;
@@ -178,7 +180,8 @@ namespace robospace {
                 q += dq;
 
                 if(iter++ >= max_iter) {
-                    throw std::invalid_argument("Inverse kinematics failed to converge, error norm: " + std::to_string(err.norm()));
+                    throw std::invalid_argument("Inverse kinematics failed to converge, error norm: " +
+                                                std::to_string(err.norm()));
                     q = q0;
                     return q;
                 }
@@ -186,8 +189,12 @@ namespace robospace {
 
             return q;
         }
-        
-        virtual VecX<LINK_NUM, FP> ik(const CPt<FP> &pt, const FP tol = 1e-6, const int max_iter = 1000, const bool setj = false, const std::string &order = "ZYX")
+
+        virtual VecX<LINK_NUM, FP> ik(const CPt<FP> &pt,
+                                      const FP tol = 1e-6,
+                                      const int max_iter = 1000,
+                                      const bool setj = false,
+                                      const std::string &order = "ZYX")
         {
             VecX<LINK_NUM, FP> q0 = joints();
             auto q = ik(pt, q0, tol, max_iter, order);
@@ -216,7 +223,9 @@ namespace robospace {
                     q_(i) = fmod<FP>(q(i), static_cast<FP>(2 * EIGEN_PI));
                 }
                 if(!in_range(q_(i), links_[i].qlim())) {
-                    throw std::invalid_argument("q(" + std::to_string(i) + ") is out of range [" + std::to_string(links_[i].qlim()(0)) + ", " + std::to_string(links_[i].qlim()(1)) + "]");
+                    throw std::invalid_argument("q(" + std::to_string(i) + ") is out of range [" +
+                                                std::to_string(links_[i].qlim()(0)) + ", " +
+                                                std::to_string(links_[i].qlim()(1)) + "]");
                 }
             }
 
@@ -250,10 +259,7 @@ namespace robospace {
                 FP sa = sin(alpha), ca = cos(alpha);
 
                 MatX<4, 4, FP> Ti;
-                Ti << ct, -st, 0, a,
-                    st *ca, ct *ca, -sa, -sa * d,
-                    st *sa, ct *sa, ca, ca *d,
-                    0, 0, 0, 1;
+                Ti << ct, -st, 0, a, st * ca, ct * ca, -sa, -sa * d, st * sa, ct * sa, ca, ca * d, 0, 0, 0, 1;
 
                 T0_i[i + 1] = T0_i[i] * Ti;
             }
@@ -268,17 +274,14 @@ namespace robospace {
                 // Rotation matrix for each link
                 // Rotation about x by alpha and translation along x by a to get joint-axis frame
                 MatX<4, 4, FP> rotx_alpha;
-                rotx_alpha << 1, 0, 0, 0,
-                    0, cos(alpha), -sin(alpha), 0,
-                    0, sin(alpha), cos(alpha), 0,
-                    0, 0, 0, 1;
+                rotx_alpha << 1, 0, 0, 0, 0, cos(alpha), -sin(alpha), 0, 0, sin(alpha), cos(alpha), 0, 0, 0, 0, 1;
 
                 MatX<4, 4, FP> trans_x = MatX<4, 4, FP>::Identity();
                 trans_x.template block<3, 1>(0, 3) = VecX<3, FP>(a, 0, 0);
 
                 MatX<4, 4, FP> T_axis = T0_i[i] * rotx_alpha * trans_x;
                 VecX<3, FP> pi = T_axis.template block<3, 1>(0, 3); // origin of joint-axis frame
-                VecX<3, FP> zi = T_axis.template block<3, 1>(0, 2);  // z-axis of joint-axis frame
+                VecX<3, FP> zi = T_axis.template block<3, 1>(0, 2); // z-axis of joint-axis frame
 
                 if(links_[i].jtype() == JointType::REVOLUTE) {
                     J.template block<3, 1>(0, i) = zi.cross(pe - pi);
@@ -306,7 +309,9 @@ namespace robospace {
          * @param settr set the transformation matrix, default is false
          * @return MatX<LINK_NUM, DOF, FP> pseudo-inverse of the jacobian matrix
          */
-        MatX<LINK_NUM, DOF, FP> pinvjacob(const VecX<LINK_NUM, FP> &q, const FP eps = std::numeric_limits<FP>::epsilon(), const bool settr = false)
+        MatX<LINK_NUM, DOF, FP> pinvjacob(const VecX<LINK_NUM, FP> &q,
+                                          const FP eps = std::numeric_limits<FP>::epsilon(),
+                                          const bool settr = false)
         {
             return pinv(jacob(q, settr), eps);
         }
@@ -326,7 +331,9 @@ namespace robospace {
                     q_(i) = fmod<FP>(q(i), static_cast<FP>(2 * EIGEN_PI));
                 }
                 if(!in_range(q_(i), links_[i].qlim())) {
-                    throw std::invalid_argument("q(" + std::to_string(i) + ") is out of range [" + std::to_string(links_[i].qlim()(0)) + ", " + std::to_string(links_[i].qlim()(1)) + "]");
+                    throw std::invalid_argument("q(" + std::to_string(i) + ") is out of range [" +
+                                                std::to_string(links_[i].qlim()(0)) + ", " +
+                                                std::to_string(links_[i].qlim()(1)) + "]");
                 }
             }
             for(int i = 0; i < LINK_NUM; i++) {

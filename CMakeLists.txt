@@ -17,16 +17,21 @@ message(STATUS "Project name: ${PROJECT_NAME}")
 
 option(CMAKE_EXPERIMENTAL_COMPILE_CACHE "Enable compile cache" ON)
 
-add_definitions(-DQCLI_SHOW_TITLE)
+file(GLOB_RECURSE DBG
+    ${CMAKE_SOURCE_DIR}/DBG/*.cpp
+    ${CMAKE_SOURCE_DIR}/DBG/*h
+)
 
-file(GLOB SRC
+file(GLOB SRCFILES
     ${CMAKE_SOURCE_DIR}/*.cpp
     ${CMAKE_SOURCE_DIR}/*.h
     ${CMAKE_SOURCE_DIR}/*.hpp
-)
-
-file(GLOB CMD_SRC
-    ${CMAKE_SOURCE_DIR}/cmd/*.cpp
+    ${CMAKE_SOURCE_DIR}/utils/*.cpp
+    ${CMAKE_SOURCE_DIR}/utils/*.h
+    ${CMAKE_SOURCE_DIR}/utils/*.hpp
+    ${CMAKE_SOURCE_DIR}/dev/*.cpp
+    ${CMAKE_SOURCE_DIR}/dev/*.h
+    ${CMAKE_SOURCE_DIR}/dev/*.hpp
 )
 
 add_executable(${PROJECT_NAME})
@@ -35,8 +40,8 @@ add_subdirectory(3rd)
 add_subdirectory(robospace)
 
 target_sources(${PROJECT_NAME} PRIVATE 
-    ${SRC}
-    ${CMD_SRC}
+    ${SRCFILES}
+    ${DBG}
 )
 
 target_include_directories(${PROJECT_NAME} PRIVATE 
@@ -47,6 +52,10 @@ target_include_directories(${PROJECT_NAME} PRIVATE
 target_link_libraries(${PROJECT_NAME} PRIVATE
     3rd
     robospace
+)
+
+target_compile_definitions(${PROJECT_NAME} PRIVATE 
+    USE_CMDDBG
 )
 
 if(WIN32)

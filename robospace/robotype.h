@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-12-04 23:31:36
- * Last Modified: 2025-12-30 11:49:27
+ * Last Modified: 2026-04-06 21:52:43
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -21,16 +21,16 @@ namespace robospace {
 
     const int DYNAMIC = -1; // dynamic dimension
 
-    template <typename FP = double>
-    using CPt = Eigen::Vector<FP, 6>; // <x, y, z, rx, ry, rz>, point in cartesian space 
+    template<typename FP = double>
+    using CPt = Eigen::Vector<FP, 6>; // <x, y, z, rx, ry, rz>, point in cartesian space
 
-    template <int N, typename FP = double>
+    template<int N, typename FP = double>
     using JPt = Eigen::Vector<FP, N>; // joint point in joint space
 
-    template <int N = DYNAMIC, typename FP = double>
+    template<int N = DYNAMIC, typename FP = double>
     using VecX = Eigen::Vector<FP, N>;
 
-    template <int ROWS = DYNAMIC, int COLS = DYNAMIC, typename FP = double>
+    template<int ROWS = DYNAMIC, int COLS = DYNAMIC, typename FP = double>
     using MatX = Eigen::Matrix<FP, ROWS, COLS>;
 
 } // namespace robospace

@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-11-27 00:38:54
- * Last Modified: 2026-01-04 23:50:27
+ * Last Modified: 2026-04-06 21:53:3
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -17,12 +17,11 @@
 #include "robotype.h"
 
 namespace robospace {
-    template <int DOF, int LINK_NUM, typename FP = double, AngleUnit UNIT = AngleUnit::DEG>
+    template<int DOF, int LINK_NUM, typename FP = double, AngleUnit UNIT = AngleUnit::DEG>
     class RoboSpace : public RoboChain<DOF, LINK_NUM, FP, UNIT> {
-    public: 
+    public:
         RoboSpace() = default;
         ~RoboSpace() = default;
-        
     };
 
 } // namespace robospace

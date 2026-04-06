@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2026-01-02 14:03:38
- * Last Modified: 2026-01-04 10:35:53
+ * Last Modified: 2026-04-07 00:18:43
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2026 <*****>
  * Description:
@@ -11,15 +11,15 @@
 #include <string>
 #include "robospace/robospace.h"
 #include "utils/cmdmgr.hpp"
+#include "ctx.h"
 
-static QShell &cli = QShellObj::obj();
-
+static DbgCtx &ctx = DbgCtx::get();
 namespace rbs = robospace;
 
 static int args_e2r(int argc, char **argv)
 {
     if((argc != 4) && (argc != 5)) {
-        cli.println("Usage: rbs e2r rx ry rz [order]");
+        CmdMgr::cli->println("Usage: rbs e2r rx ry rz [order]");
     }
     rbs::VecX<3, double> eul = {
         std::stod(argv[1]),
@@ -40,15 +40,11 @@ static int args_e2r(int argc, char **argv)
 static int args_trv2tr(int argc, char **argv)
 {
     if(argc != 7) {
-        cli.print("Usage: rbs trv2tr x y z rx ry rz\n");
+        CmdMgr::cli->println("Usage: rbs trv2tr x y z rx ry rz\n");
     }
     rbs::CPt trv = {
-        std::stod(argv[1]),
-        std::stod(argv[2]),
-        std::stod(argv[3]),
-        std::stod(argv[4]),
-        std::stod(argv[5]),
-        std::stod(argv[6]),
+        std::stod(argv[1]), std::stod(argv[2]), std::stod(argv[3]),
+        std::stod(argv[4]), std::stod(argv[5]), std::stod(argv[6]),
     };
     auto tr = rbs::trvec2tform<double, rbs::AngleUnit::DEG>(trv);
     std::cout << " tr:\r\n" << tr << std::endl;
@@ -58,7 +54,7 @@ static int args_trv2tr(int argc, char **argv)
 static int args_fmod(int argc, char **argv)
 {
     if(argc != 3) {
-        cli.println("Usage: rbs fmod x y");
+        CmdMgr::cli->println("Usage: rbs fmod x y");
     }
     double x = std::stod(argv[1]);
     double y = std::stod(argv[2]);
@@ -68,17 +64,17 @@ static int args_fmod(int argc, char **argv)
 }
 
 static QShell::ArgsTable table[] = {
-    {"e2r", args_e2r, "Convert euler angles to rotation matrix"},
-    {"trv2tr", args_trv2tr, "Convert a translation vector to a transform matrix"},
-    {"fmod", args_fmod, "Modulus of a floating point number"},
+    { "e2r", args_e2r, "Convert euler angles to rotation matrix" },
+    { "trv2tr", args_trv2tr, "Convert a translation vector to a transform matrix" },
+    { "fmod", args_fmod, "Modulus of a floating point number" },
 };
 
 static int cmd_rbs(int argc, char **argv)
 {
     if(argc == 1) {
-        cli.args_help(table, sizeof(table));
+        CmdMgr::cli->args_help(table, sizeof(table));
         return 0;
     }
-    ARGS_TABLE_EXEC(cli, argc, argv, table);
+    CMD_ARGS_TRICK(argc, argv, table);
 }
-CMD_EXPORT("rbs", cmd_rbs, "Robospace test command");
+CMD_REGIST("rbs", cmd_rbs, "Robospace test command");

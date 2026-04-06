@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-10-09 16:10:25
- * Last Modified: 2026-01-04 10:46:42
+ * Last Modified: 2026-04-06 22:38:42
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -14,15 +14,15 @@
 #include <streambuf>
 #include <iostream>
 
-class StreamAutoCRLF : public std::streambuf {
+class AutoCRLF : public std::streambuf {
 public:
-    StreamAutoCRLF() 
+    AutoCRLF() 
     {
         orgbuf = std::cout.rdbuf();  // save original buffer
         std::cout.rdbuf(this);       // set current object as cout's new buffer
     }
 
-    ~StreamAutoCRLF() 
+    ~AutoCRLF() 
     {
         std::cout.rdbuf(orgbuf);     // restore original buffer
     }

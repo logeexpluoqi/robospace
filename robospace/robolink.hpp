@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-11-27 00:39:17
- * Last Modified: 2025-12-30 13:44:4
+ * Last Modified: 2026-04-06 21:53:12
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -17,7 +17,7 @@
 namespace robospace {
 
     enum class JointType {
-        REVOLUTE, // revolute joint
+        REVOLUTE,  // revolute joint
         PRISMATIC, // prismatic joint, offset along d axis
     };
 
@@ -26,7 +26,7 @@ namespace robospace {
      *
      * @tparam FP floating point type
      */
-    template <typename FP = double, AngleUnit UNIT = AngleUnit::DEG>
+    template<typename FP = double, AngleUnit UNIT = AngleUnit::DEG>
     class RoboLink {
     public:
         RoboLink() = default;
@@ -44,11 +44,7 @@ namespace robospace {
          * @param qlim joint limit, unit: UNIT(for revolute joint), mm(for prismatic joint)
          * @param type link type
          */
-        RoboLink(std::string name,
-            FP alpha, FP a, FP d, FP theta,
-            FP offset,
-            VecX<2, FP> qlim,
-            JointType type) :
+        RoboLink(std::string name, FP alpha, FP a, FP d, FP theta, FP offset, VecX<2, FP> qlim, JointType type) :
             name_(name), d_(d), a_(a), jtype_(type)
         {
             theta_ = (UNIT == AngleUnit::DEG) ? deg2rad(theta) : theta;
@@ -80,19 +76,18 @@ namespace robospace {
         }
 
     private:
-        std::string name_{ "" };    // link name
-        FP alpha_;                  // link twist of previous link, unit: rad
-        FP a_;                      // link length of previous link, unit: mm
-        FP d_;                      // joint offset (for revolute joint), unit: mm
-        FP theta_;                  // joint angle, unit: rad
-        FP offset_;                 // joint offset, unit: rad(for revolute joint), mm(for prismatic joint)
-        VecX<2, FP> qlim_;          // joint limit, unit: rad(for revolute joint), mm(for prismatic joint)
-        JointType jtype_;           // link type
+        std::string name_{ "" }; // link name
+        FP alpha_;               // link twist of previous link, unit: rad
+        FP a_;                   // link length of previous link, unit: mm
+        FP d_;                   // joint offset (for revolute joint), unit: mm
+        FP theta_;               // joint angle, unit: rad
+        FP offset_;              // joint offset, unit: rad(for revolute joint), mm(for prismatic joint)
+        VecX<2, FP> qlim_;       // joint limit, unit: rad(for revolute joint), mm(for prismatic joint)
+        JointType jtype_;        // link type
 
     public:
-
         std::string name() const { return name_; }
-        
+
         FP theta(AngleUnit unit = UNIT) const { return (unit == AngleUnit::DEG) ? rad2deg<FP>(theta_) : theta_; }
         void theta(FP theta, AngleUnit unit = UNIT) { theta_ = (unit == AngleUnit::DEG) ? deg2rad<FP>(theta) : theta; }
 
@@ -105,11 +100,29 @@ namespace robospace {
         FP alpha(AngleUnit unit = UNIT) const { return (unit == AngleUnit::DEG) ? rad2deg<FP>(alpha_) : alpha_; }
         void alpha(FP alpha, AngleUnit unit = UNIT) { alpha_ = (unit == AngleUnit::DEG) ? deg2rad<FP>(alpha) : alpha; }
 
-        FP offset(AngleUnit unit = UNIT) const { return (jtype_ == JointType::REVOLUTE) ? (unit == AngleUnit::DEG) ? rad2deg<FP>(offset_) : offset_ : offset_; }
-        void offset(FP offset, AngleUnit unit = UNIT) { offset_ = (jtype_ == JointType::REVOLUTE) ? (unit == AngleUnit::DEG) ? deg2rad<FP>(offset) : offset : offset; }
+        FP offset(AngleUnit unit = UNIT) const
+        {
+            return (jtype_ == JointType::REVOLUTE) ? (unit == AngleUnit::DEG) ? rad2deg<FP>(offset_) : offset_
+                                                   : offset_;
+        }
+        void offset(FP offset, AngleUnit unit = UNIT)
+        {
+            offset_ =
+                    (jtype_ == JointType::REVOLUTE) ? (unit == AngleUnit::DEG) ? deg2rad<FP>(offset) : offset : offset;
+        }
 
-        VecX<2, FP> qlim(AngleUnit unit = UNIT) const { return (jtype_ == JointType::REVOLUTE) ? (unit == AngleUnit::DEG) ? VecX<2, FP>(rad2deg<2, FP>(qlim_)) : qlim_ : qlim_; }
-        void qlim(VecX<2, FP> qlim, AngleUnit unit = UNIT) { qlim_ = (jtype_ == JointType::REVOLUTE) ? (unit == AngleUnit::DEG) ? VecX<2, FP>(deg2rad<2, FP>(qlim)) : qlim : qlim; }
+        VecX<2, FP> qlim(AngleUnit unit = UNIT) const
+        {
+            return (jtype_ == JointType::REVOLUTE)
+                           ? (unit == AngleUnit::DEG) ? VecX<2, FP>(rad2deg<2, FP>(qlim_)) : qlim_
+                           : qlim_;
+        }
+        void qlim(VecX<2, FP> qlim, AngleUnit unit = UNIT)
+        {
+            qlim_ = (jtype_ == JointType::REVOLUTE)
+                            ? (unit == AngleUnit::DEG) ? VecX<2, FP>(deg2rad<2, FP>(qlim)) : qlim
+                            : qlim;
+        }
 
         JointType jtype() const { return jtype_; }
         void jtype(JointType type) { jtype_ = type; }
