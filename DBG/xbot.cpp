@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-12-12 14:40:8
- * Last Modified: 2026-04-07 00:18:48
+ * Last Modified: 2026-04-07 00:29:26
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -25,7 +25,7 @@ static int args_tform(int argc, char **argv)
 static int cmd_jset(int argc, char **argv)
 {
     if(argc == 1) {
-        CmdMgr::cli->println("Usage: jset <q1> <q2> <q3> <q4> <q5> <q6> <q7>");
+        DBG_PRINTLN("Usage: jset <q1> <q2> <q3> <q4> <q5> <q6> <q7>");
         return 1;
     }
     rbs::JPt<7> q;
@@ -45,19 +45,19 @@ static QShell::ArgsTable table[] = {
 static int cmd_xbot(int argc, char **argv)
 {
     if(argc == 1) {
-        CmdMgr::cli->println("xbot     alpha         a         d           theta      offset    qlim_min    qlim_max");
+        DBG_PRINTLN("xbot     alpha         a         d           theta      offset    qlim_min    qlim_max");
         for(auto &link : ctx.xbot->links()) {
-            CmdMgr::cli->println("%s: %10.3f, %10.3f, %10.3f, %10.3f, %10.3f, %10.3f, %10.3f", link.name().c_str(),
+            DBG_PRINTLN("%s: %10.3f, %10.3f, %10.3f, %10.3f, %10.3f, %10.3f, %10.3f", link.name().c_str(),
                                  link.alpha(), link.a(), link.d(), link.theta(), link.offset(), link.qlim()(0),
                                  link.qlim()(1));
         }
 
         rbs::JPt<7> q = ctx.xbot->joints();
         rbs::VecX<7> offset = ctx.xbot->offsets();
-        CmdMgr::cli->println("\r\n-q: %10.3f, %10.3f, %10.3f, %10.3f, %10.3f, %10.3f, %10.3f", q(0), q(1), q(2), q(3),
+        DBG_PRINTLN("\r\n-q: %10.3f, %10.3f, %10.3f, %10.3f, %10.3f, %10.3f, %10.3f", q(0), q(1), q(2), q(3),
                              q(4), q(5), q(6));
         rbs::VecX<6> pose = ctx.xbot->fk(q);
-        CmdMgr::cli->println("-x: %10.3f, %10.3f, %10.3f, %10.3f, %10.3f, %10.3f", pose(0), pose(1), pose(2), pose(3),
+        DBG_PRINTLN("-x: %10.3f, %10.3f, %10.3f, %10.3f, %10.3f, %10.3f", pose(0), pose(1), pose(2), pose(3),
                              pose(4), pose(5));
         return 0;
     }

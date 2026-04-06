@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2026-01-01 16:26:34
- * Last Modified: 2026-04-07 00:18:39
+ * Last Modified: 2026-04-07 00:29:26
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2026 <*****>
  * Description:
@@ -42,7 +42,7 @@ static int cmd_ik(int argc, char **argv)
 
             std::cout << " p: " << p_new.transpose() << std::endl;
         } catch(std::exception &e) {
-            CmdMgr::cli->println(" #! %s", e.what());
+            DBG_PRINTLN(" #! %s", e.what());
         }
     } else if(argc == 3) {
         auto q = ctx.xbot->joints();
@@ -62,7 +62,7 @@ static int cmd_ik(int argc, char **argv)
         } else if(axis == "rz") {
             fk(5) = val;
         } else {
-            CmdMgr::cli->println(" #! axis not found");
+            DBG_PRINTLN(" #! axis not found");
             return 0;
         }
 
@@ -71,11 +71,11 @@ static int cmd_ik(int argc, char **argv)
             auto q = ctx.xbot->ik(fk, 1e-3, 5000);
             std::cout << " q: " << q.transpose() << std::endl;
         } catch(std::exception &e) {
-            CmdMgr::cli->println(" #! %s", e.what());
+            DBG_PRINTLN(" #! %s", e.what());
         }
     } else {
-        CmdMgr::cli->println("Usage: ik <x y z rx ry rz>");
-        CmdMgr::cli->println("       <x/y/z/rx/ry/rz> <val>");
+        DBG_PRINTLN("Usage: ik <x y z rx ry rz>");
+        DBG_PRINTLN("       <x/y/z/rx/ry/rz> <val>");
     }
 
     return 0;

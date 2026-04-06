@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-12-18 00:53:24
- * Last Modified: 2026-04-07 00:18:36
+ * Last Modified: 2026-04-07 00:29:26
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -24,13 +24,13 @@ static int cmd_jacob(int argc, char **argv)
         auto jaco = ctx.xbot->jacob(q);
         std::cout << "jacob: \r\n" << jaco << std::endl;
         auto rank = rbs::rank(jaco);
-        CmdMgr::cli->println("rank: %d", rank);
+        DBG_PRINTLN("rank: %d", rank);
         auto pinv = rbs::pinv(jaco);
         std::cout << "pinv: \r\n" << pinv << std::endl;
     } else if(argc == 3) {
         auto qn = std::stoi(argv[1]) - 1;
         if(qn < 0 || qn > 6) {
-            CmdMgr::cli->println("qn out of range");
+            DBG_PRINTLN("qn out of range");
             return 0;
         }
         auto angle = std::stod(argv[2]);
@@ -40,7 +40,7 @@ static int cmd_jacob(int argc, char **argv)
         auto jaco = ctx.xbot->jacob(q);
         std::cout << "jacob: \r\n" << jaco << std::endl;
         auto rank = rbs::rank(jaco);
-        CmdMgr::cli->println("rank: %d", rank);
+        DBG_PRINTLN("rank: %d", rank);
         auto pinv = rbs::pinv(jaco);
         std::cout << "pinv: \r\n" << pinv << std::endl;
 
@@ -49,11 +49,11 @@ static int cmd_jacob(int argc, char **argv)
                                       std::stod(argv[5]), std::stod(argv[6]), std::stod(argv[7]) });
         std::cout << "jacob: \r\n" << jaco << std::endl;
         auto rank = rbs::rank(jaco);
-        CmdMgr::cli->println("rank: %d", rank);
+        DBG_PRINTLN("rank: %d", rank);
         auto pinv = rbs::pinv(jaco, 1e-6);
         std::cout << "pinv: \r\n" << pinv << std::endl;
     } else {
-        CmdMgr::cli->println(" jacob <1-7> <q>");
+        DBG_PRINTLN(" jacob <1-7> <q>");
     }
     return 0;
 }

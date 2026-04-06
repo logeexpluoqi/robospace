@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2026-01-02 14:03:38
- * Last Modified: 2026-04-07 00:18:43
+ * Last Modified: 2026-04-07 00:29:26
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2026 <*****>
  * Description:
@@ -19,7 +19,7 @@ namespace rbs = robospace;
 static int args_e2r(int argc, char **argv)
 {
     if((argc != 4) && (argc != 5)) {
-        CmdMgr::cli->println("Usage: rbs e2r rx ry rz [order]");
+        DBG_PRINTLN("Usage: rbs e2r rx ry rz [order]");
     }
     rbs::VecX<3, double> eul = {
         std::stod(argv[1]),
@@ -40,7 +40,7 @@ static int args_e2r(int argc, char **argv)
 static int args_trv2tr(int argc, char **argv)
 {
     if(argc != 7) {
-        CmdMgr::cli->println("Usage: rbs trv2tr x y z rx ry rz\n");
+        DBG_PRINTLN("Usage: rbs trv2tr x y z rx ry rz\n");
     }
     rbs::CPt trv = {
         std::stod(argv[1]), std::stod(argv[2]), std::stod(argv[3]),
@@ -54,7 +54,7 @@ static int args_trv2tr(int argc, char **argv)
 static int args_fmod(int argc, char **argv)
 {
     if(argc != 3) {
-        CmdMgr::cli->println("Usage: rbs fmod x y");
+        DBG_PRINTLN("Usage: rbs fmod x y");
     }
     double x = std::stod(argv[1]);
     double y = std::stod(argv[2]);

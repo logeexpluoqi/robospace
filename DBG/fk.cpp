@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-12-12 14:42:44
- * Last Modified: 2026-04-07 00:19:22
+ * Last Modified: 2026-04-07 00:29:26
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -26,7 +26,7 @@ static int cmd_fk(int argc, char **argv)
     } else if(argc == 3) {
         auto qn = std::stoi(argv[1]) - 1;
         if(qn < 0 || qn > 6) {
-            CmdMgr::cli->println("qn out of range");
+            DBG_PRINTLN("qn out of range");
             return 0;
         }
         auto angle = std::stod(argv[2]);
@@ -43,8 +43,8 @@ static int cmd_fk(int argc, char **argv)
         std::cout << "tr:\r\n" << ctx.xbot->tr() << std::endl;
         std::cout << "pose: " << pose.transpose() << std::endl;
     } else {
-        CmdMgr::cli->println(" fk <q1 q2 q3 q4 q5 q6 q7>");
-        CmdMgr::cli->println(" fk <qn> <1-7>");
+        DBG_PRINTLN(" fk <q1 q2 q3 q4 q5 q6 q7>");
+        DBG_PRINTLN(" fk <qn> <1-7>");
     }
     return 0;
 }
