@@ -69,6 +69,8 @@ BraceWrapping:
 AllowShortEnumsOnASingleLine: false # 允许短枚举在单行：关闭
 AllowAllParametersOfDeclarationOnNextLine: false # 允许所有声明参数在下行：关闭
 AllowShortFunctionsOnASingleLine: Inline # 允许短函数在单行：仅内联函数
+AllowShortIfStatementsOnASingleLine: false # 允许短 if 语句在单行：关闭
+AllowShortLoopsOnASingleLine: true # 允许短循环在单行：开启
 
 # 其他配置
 Cpp11BracedListStyle: false        # C++11 大括号列表风格：关闭
@@ -86,4 +88,3 @@ IncludeCategories:
     Priority: 3                    # 优先级 3
 IncludeIsMainRegex: '([-_](test|unittest))?$' # 识别主文件的正则表达式
 ...
-

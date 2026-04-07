@@ -341,13 +341,22 @@ int QShell::args_help(ArgsTable *table, size_t sz)
     }
 
     for(size_t i = 0; i < n; i++) {
-        cli.print(" :%-*s  %s\r\n", l, table[i].name, table[i].usage);
+        cli.print(" %-*s  %s\r\n", l, table[i].name, table[i].usage);
     }
     return 0;
 }
 
-int QShell::args_exec(int argc, char **argv, const ArgsTable *table, size_t table_size) { return qcli_args_trick(argc, argv, table, table_size); }
+int QShell::args_exec(int argc, char **argv, const ArgsTable *table, size_t table_size)
+{
+    return qcli_args_trick(argc, argv, table, table_size);
+}
 
-void QShell::title(void) { qcli_title(&cli); }
+void QShell::title(void)
+{
+    qcli_title(&cli);
+}
 
-void QShell::exit_hook_set(Hook hook) { on_exit = hook; }
+void QShell::exit_hook_set(Hook hook)
+{
+    on_exit = hook;
+}

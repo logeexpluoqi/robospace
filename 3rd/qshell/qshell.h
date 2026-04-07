@@ -19,7 +19,6 @@
 #include <cstring>
 #include <functional>
 
-#define QCLI_USE_STDLIBC
 #include "qcli.h"
 
 #define ISARG(str1, str2) ((str1) != nullptr && (str2) != nullptr && strcmp((str1), (str2)) == 0)
