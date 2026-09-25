@@ -1,132 +1,214 @@
 /**
  * Author: luoqi
  * Created Date: 2025-11-27 00:39:34
- * Last Modified: 2026-04-06 21:53:28
+ * Last Modified: 2026-09-25 00:00:00
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
- * Description:
+ * Description: robospace CORE header: robot definition.
+ *
+ *              This header defines the robot itself: the modified DH links and joints
+ *              (RoboLink: DH constants, joint limits, joint state), the chain topology,
+ *              the transform cache and the kinematic ALGORITHM INTERFACES. It does NOT
+ *              contain any kinematic algorithm implementation; the default forward
+ *              kinematics, geometric Jacobian and damped least-squares IK are implemented
+ *              in robokinematic.hpp, and robospace.h aggregates every public interface.
+ *
+ *              Layering:
+ *                - robochain.hpp     -> model definition + algorithm interfaces (core)
+ *                - robokinematic.hpp -> default algorithm implementations
+ *                - robospace.h       -> aggregation only
+ *
+ *              Unit conventions (shared with the algorithm layer):
+ *                - the angular unit of the joint values q follows the UNIT template argument (DEG by default);
+ *                - lengths are always in mm;
+ *                - Jacobian columns are per radian for revolute joints and per mm for prismatic ones,
+ *                  i.e. J maps q_dot (rad or mm) to [linear velocity (mm/s); angular velocity (rad/s)];
+ *                - the pose vector is [x, y, z, rx, ry, rz] with the same angular unit UNIT.
+ *
+ *              Algorithm interfaces and their substitution:
+ *                - tr / fk / jacob / pinvjacob / ik are virtual, so a derived class that overrides
+ *                  them replaces the algorithm without touching this header;
+ *                - the inline bodies below only implement the interface and the cache policy and
+ *                  forward to the `kinematic_impl` function templates, which are declared here and
+ *                  defined in robokinematic.hpp. A translation unit that includes only this header
+ *                  still compiles and can define / construct a robot, read/write the joint state and
+ *                  offsets, inspect the topology, links and DH primitives and read the cached
+ *                  transform (it never references an algorithm body directly);
+ *                - the `kinematic_impl` templates are instantiated at the call site, so a program
+ *                  that CALLS tr / fk / jacob / pinvjacob / ik must include robokinematic.hpp in one
+ *                  of its translation units to provide those definitions. The same holds for a
+ *                  program that merely constructs a RoboChain and links: the compiler emits the
+ *                  dispatch table of the polymorphic class, which points at the forwarding bodies.
  */
 
 #ifndef _ROBOCHAIN_HPP_
 #define _ROBOCHAIN_HPP_
 
+#include <cmath>
+#include <limits>
+#include <stdexcept>
+#include <string>
 #include <vector>
+
 #include "robotype.h"
 #include "robolink.hpp"
 #include "robomath.hpp"
 
 namespace robospace {
+
     /**
-     * @brief RoboChain class
+     * @brief Default algorithm implementations (declared only)
      *
-     * @tparam DOF degree of freedom
-     * @tparam LINK_NUM link number of links in the chain
-     * @tparam FP floating point type
-     * @param UNIT angle unit, default is DEG
+     * The default forward kinematics / geometric Jacobian / damped least-squares IK are free
+     * function templates so that they can be replaced or extended independently of the model.
+     * They are declared here (so that the forwarding bodies of RoboChain can reference them)
+     * and defined in robokinematic.hpp, together with their internal helpers.
      */
-    template<int DOF, int LINK_NUM, typename FP = double, AngleUnit UNIT = AngleUnit::DEG>
+    namespace kinematic_impl {
+        /**
+         * @brief Homogeneous transform T(j_start, j_end) from the modified DH parameters
+         */
+        template<typename ChainT, typename VecT>
+        MatX<4, 4, typename ChainT::Scalar> tr(const ChainT &chain, const VecT &q, int j_start, int j_end);
+
+        /**
+         * @brief Geometric Jacobian in the world frame, [Jv ; Jw]
+         */
+        template<typename ChainT, typename VecT>
+        MatX<ChainT::task_dim, ChainT::link_num, typename ChainT::Scalar> jacob(const ChainT &chain, const VecT &q);
+
+        /**
+         * @brief Damped least-squares inverse kinematics with backtracking line search
+         *
+         * @note the chain is taken by non-const reference because the iteration caches the end
+         *       effector transform through the non-const jacob(q, settr = true).
+         */
+        template<typename ChainT, typename VecT, typename PoseT>
+        VecT ik(ChainT &chain,
+                const PoseT &pt,
+                const VecT &q0,
+                typename ChainT::Scalar tol,
+                int max_iter,
+                const std::string &order);
+    } // namespace kinematic_impl
+
+    /**
+     * @brief Serial (open chain) robot kinematics
+     *
+     * fk() always reports the full 6-D pose, while jacob() / ik() operate on the task
+     * space selected by TASK_DIM, so the same class covers full pose robots (6) and
+     * position controlled robots (3) without changing the modelling code.
+     *
+     * @tparam TASK_DIM task space dimension: 3 = position task [x, y, z],
+     *                  6 = pose task [x, y, z, rx, ry, rz]
+     * @tparam LINK_NUM number of joints/links; a redundant robot has TASK_DIM < LINK_NUM
+     * @tparam FP floating point type
+     * @tparam UNIT angular unit of the joint values, DEG by default
+     */
+    template<int TASK_DIM, int LINK_NUM, typename FP = double, AngleUnit UNIT = AngleUnit::DEG>
     class RoboChain {
+        static_assert(LINK_NUM > 0, "LINK_NUM must be greater than 0");
+        static_assert(TASK_DIM == 3 || TASK_DIM == 6,
+                      "TASK_DIM must be 3 (position task [x, y, z]) or 6 (pose task [x, y, z, rx, ry, rz])");
+
+    public:
+        // Topology tag. This class models an OPEN (serial) chain only; closed / parallel
+        // mechanisms are a separate model family with a different API (see the notes at
+        // the end of this header), so the two never share ambiguous semantics.
+        static constexpr ChainTopology topology = ChainTopology::SERIAL;
+
+        // compile-time model traits, also used by the algorithm layer (kinematic_impl)
+        static constexpr int task_dim = TASK_DIM;
+        static constexpr int link_num = LINK_NUM;
+        static constexpr AngleUnit unit = UNIT;
+        using Scalar = FP;
+        using JointVector = VecX<LINK_NUM, FP>;
+        using Pose = VecX<TASK_DIM, FP>;
+
+        // trust region cap per IK iteration: 0.5 rad for revolute, 50 mm for prismatic joints
+        static constexpr FP kMaxRotationStep = FP(0.5);
+        static constexpr FP kMaxTranslationStep = FP(50);
+
     public:
         RoboChain() = default;
         virtual ~RoboChain() = default;
 
-        RoboChain(const std::string &name, const std::vector<RoboLink<FP>> &links) : name_(name)
+        /**
+         * @brief Construct a kinematics chain
+         *
+         * @param name robot name
+         * @param links link list, its size must equal LINK_NUM
+         * @throw std::invalid_argument if the link count does not match
+         */
+        RoboChain(const std::string &name, const std::vector<RoboLink<FP, UNIT>> &links) { create(name, links); }
+
+        /**
+         * @brief Construct / reset the kinematics chain
+         *
+         * @param name robot name
+         * @param links link list, its size must equal LINK_NUM
+         * @throw std::invalid_argument if the link count does not match
+         */
+        void create(const std::string &name, const std::vector<RoboLink<FP, UNIT>> &links)
         {
-            if(LINK_NUM <= 0) {
-                throw std::invalid_argument("LINK_NUM must be greater than 0");
-            }
-            if(DOF > LINK_NUM) {
-                throw std::invalid_argument("DOF must be less than or equal to LINK_NUM");
-            }
-            if(links.size() != LINK_NUM) {
+            if(links.size() != static_cast<size_t>(LINK_NUM)) {
                 throw std::invalid_argument("links size must be equal to LINK_NUM");
             }
-            links_ = links;
-        }
-
-        void create(const std::string &name, const std::vector<RoboLink<FP>> &links)
-        {
             name_ = name;
             links_ = links;
-            if(links.size() != LINK_NUM) {
-                throw std::invalid_argument("links size must be equal to LINK_NUM");
-            }
+            T_ = MatX<4, 4, FP>::Identity();
         }
 
         /**
-         * @brief joint transform transformation matrix
-         *
-         * @param q joint angle vector, [q1, q2, q3, ..., qn]
-         * @param j_start joint start index, default is 0
-         * @param j_end joint end index, default is LINK_NUM
-         * @param order euler angle order, default is "ZYX"
-         * @return MatX<4, 4, FP> transformation matrix
+         * @brief Whether the link configuration has been set up
          */
-        MatX<4, 4, FP> tr(const VecX<LINK_NUM, FP> &q, const int j_start = 0, const int j_end = LINK_NUM)
+        bool initialized() const { return links_.size() == static_cast<size_t>(LINK_NUM); }
+
+        /* ------------------------------------------------------------------ algorithms
+         * Interface only: the bodies below forward to the default implementations in
+         * kinematic_impl (declared above) and manage the transform cache. Override them in a
+         * derived class, or replace the kinematic_impl implementations, to swap the algorithm.
+         */
+
+        /**
+         * @brief Homogeneous transform from joint space to task space
+         *
+         * Accumulates the link transforms from j_start to j_end (exclusive), i.e.
+         * T = T(j_start, j_start+1) * ... * T(j_end-1, j_end).
+         *
+         * @param q joint vector, [q1, q2, ..., qn]
+         * @param j_start first joint index, 0 by default
+         * @param j_end last joint index (exclusive), LINK_NUM by default
+         * @return MatX<4, 4, FP> homogeneous transform matrix
+         * @note this is the low level transform helper: the joint values are used as
+         *       given and joint limits are NOT validated here (fk / jacob / ik do
+         *       validate them), so out of range values silently produce a transform.
+         * @throw std::logic_error if the links are not initialised
+         * @throw std::invalid_argument if the index range is invalid
+         */
+        virtual MatX<4, 4, FP> tr(const VecX<LINK_NUM, FP> &q,
+                                  const int j_start = 0,
+                                  const int j_end = LINK_NUM) const
         {
-            if(j_start < 0 || j_start >= LINK_NUM || j_end <= 0 || j_end > LINK_NUM || j_start >= j_end) {
-                throw std::invalid_argument("j_start and j_end must be valid indices");
-            }
-
-            MatX<4, 4, FP> T = MatX<4, 4, FP>::Identity();
-            MatX<4, 4, FP> Ti_i1;
-            int i = 0;
-            for(auto &link : links_) {
-                if((i < j_start) || (i >= j_end)) {
-                    i++;
-                    continue;
-                }
-
-                FP alpha = link.alpha(AngleUnit::RAD), a = link.a(), d = 0.0, theta = 0.0;
-
-                if(links_[i].jtype() == JointType::REVOLUTE) {
-                    if(UNIT == AngleUnit::DEG) {
-                        theta = deg2rad(q(i));
-                    }
-
-                    theta += link.offset(AngleUnit::RAD);
-                    d = link.d();
-
-                } else {
-                    theta = link.theta(AngleUnit::RAD);
-                    d = q(i) + link.offset();
-                }
-
-                FP st = sin(theta), ct = cos(theta);
-                FP sa = sin(alpha), ca = cos(alpha);
-
-                Ti_i1 << ct, -st, 0, a, st * ca, ct * ca, -sa, -sa * d, st * sa, ct * sa, ca, ca * d, 0, 0, 0, 1;
-                T = T * Ti_i1;
-                i++;
-            }
-            return T;
+            return kinematic_impl::tr(*this, q, j_start, j_end);
         }
 
         /**
-         * Forward kinematics
-         * @param q joint angle vector, [q1, q2, ..., qn]
-         * @param settr whether to set the transformation matrix, default is false
-         * @param order euler angle order, default is "ZYX"
-         * @return CPt<FP> end effector position, [x, y, z, rx, ry, rz]
-         * @note The end effector position is in the world frame
+         * @brief Forward kinematics: end effector pose from joint values
+         *
+         * @param q joint vector, [q1, q2, ..., qn]
+         * @param settr cache the transform of this configuration into tr(), false by default
+         * @param order euler angle order, "ZYX" by default
+         * @return CPt<FP> end effector pose, [x, y, z, rx, ry, rz], angular unit UNIT
+         * @throw std::logic_error if the links are not initialised
+         * @throw std::invalid_argument if a joint value is out of range or the euler order is invalid
+         * @note the transform is taken through the virtual tr(), so a derived class that replaces
+         *       the transform (or tr itself) also replaces the transform used here.
          */
         virtual CPt<FP> fk(const VecX<LINK_NUM, FP> &q, const bool settr = false, const std::string &order = "ZYX")
         {
-            auto q_ = q;
-            for(int i = 0; i < LINK_NUM; i++) {
-                if(UNIT == AngleUnit::DEG) {
-                    q_(i) = fmod<FP>(q(i), static_cast<FP>(360.0));
-                } else {
-                    q_(i) = fmod<FP>(q(i), static_cast<FP>(2 * EIGEN_PI));
-                }
-
-                if(!in_range(q_(i), links_[i].qlim())) {
-                    throw std::invalid_argument("q(" + std::to_string(i) + ") is out of range [" +
-                                                std::to_string(links_[i].qlim()(0)) + ", " +
-                                                std::to_string(links_[i].qlim()(1)) + "]");
-                }
-            }
-            auto T = tr(q_, 0, LINK_NUM);
+            check_joints(q);
+            const MatX<4, 4, FP> T = tr(q, 0, LINK_NUM);
             if(settr) {
                 T_ = T;
             }
@@ -134,256 +216,170 @@ namespace robospace {
         }
 
         /**
-         * @brief inverse kinematics, using Adaptive Damped Least Squares
+         * @brief Geometric Jacobian matrix
          *
-         * @param pt target end effector position, [x, y, z, rx, ry, rz]
-         * @param q0 initial guess joint angle vector, [q1, q2, ..., qn]
-         * @param tol tolerance, default is 1e-6
-         * @param max_iter maximum iteration number, default is 1000
-         * @param setj whether to set the joint angle vector, default is false
-         * @param order euler angle order, default is "ZYX"
-         * @return VecX<LINK_NUM, FP> joint angle vector, [q1, q2, ..., qn]
+         * Returns the task space Jacobian expressed in the world frame:
+         *     J = [ Jv ; Jw ], Jv is the linear part (mm per joint unit), Jw the angular part (rad per joint unit)
+         * revolute joint i: Jv = z(i-1) x (p_e - p(i-1)), Jw = z(i-1)
+         * prismatic joint i: Jv = z(i-1), Jw = 0
+         * where z(i-1) and p(i-1) are the z axis and origin of the joint axis frame in the world frame.
          *
-         * This implementation uses adaptive damping strategy:
-         * 1. Initial damping factor based on initial error magnitude
-         * 2. Damping decreases as error decreases for faster convergence
-         * 3. Damping increases near singularities (high condition number)
-         * 4. Step size control to ensure monotonic convergence
+         * @param q joint vector, [q1, q2, ..., qn]
+         * @param settr cache the transform of this configuration into tr(), false by default
+         * @return MatX<TASK_DIM, LINK_NUM, FP> Jacobian matrix (linear rows only for TASK_DIM == 3)
+         * @note the Jacobian itself is produced by the analytic MDH algorithm (it is NOT routed
+         *       through the virtual tr()), so a derived class that replaces the kinematic model
+         *       must override jacob() as well when it overrides tr(). The cached transform,
+         *       however, always comes from the virtual tr() so fk() and jacob() agree.
+         * @throw std::logic_error if the links are not initialised
+         * @throw std::invalid_argument if a joint value is out of range
          */
-        virtual VecX<LINK_NUM, FP> ik(const CPt<FP> &pt,
+        virtual MatX<TASK_DIM, LINK_NUM, FP> jacob(const VecX<LINK_NUM, FP> &q, const bool settr = false)
+        {
+            check_joints(q);
+
+            const MatX<TASK_DIM, LINK_NUM, FP> J = kinematic_impl::jacob(*this, q);
+            if(settr) {
+                // go through the virtual tr() so that the cache matches what fk() would
+                // store: a derived class that replaces tr() must not end up with two
+                // different cached transforms depending on which entry point was used
+                T_ = tr(q, 0, LINK_NUM);
+            }
+            return J;
+        }
+
+        /**
+         * @brief Pseudo-inverse of the Jacobian matrix
+         *
+         * @param q joint vector, [q1, q2, ..., qn]
+         * @param eps relative tolerance factor of the pseudo-inverse, machine epsilon by default
+         * @param settr cache the transform of this configuration into tr(), false by default
+         * @return MatX<LINK_NUM, TASK_DIM, FP> pseudo-inverse Jacobian
+         */
+        virtual MatX<LINK_NUM, TASK_DIM, FP> pinvjacob(const VecX<LINK_NUM, FP> &q,
+                                                      const FP eps = std::numeric_limits<FP>::epsilon(),
+                                                      const bool settr = false)
+        {
+            return pinv<FP>(jacob(q, settr), eps);
+        }
+
+        /**
+         * @brief Inverse kinematics: damped least squares with backtracking line search
+         *
+         * Solves for joint values that drive the end effector pose towards the target. Each iteration:
+         *  1. the task error is [position error (mm); orientation rotation vector error (rad)] for
+         *        TASK_DIM == 6, or the position error alone for TASK_DIM == 3; the orientation part is
+         *        the log map (axis-angle) of R_target * R_cur^T, which avoids
+         *  2. the linear rows of J scale as mm/rad while the angular rows are dimensionless, a gap of
+         *        up to several hundred. Both the angular rows and the angular error are scaled by a
+         *        characteristic length (distance from base to end effector) so that the least squares
+         *  3. steps follow the damped least-squares direction (J^T J + lambda*max(diag(J^T J))I)^-1 J^T e,
+         *        the damping keeping the direction bounded and joint speeds finite near singularities;
+         *  4. the step length is set by a backtracking line search: only steps that reduce the error
+         *        are accepted, otherwise the length is halved; if even a tiny step fails the damping is
+         *        increased and the direction recomputed, and a repeated failure is reported as a local
+         *
+         * @param pt target in task space: [x, y, z] for TASK_DIM == 3, or
+         *           [x, y, z, rx, ry, rz] for TASK_DIM == 6 (angular unit UNIT)
+         * @param q0 initial guess
+         * @param tol convergence tolerance on the 2-norm of the task error vector, 1e-6 by default
+         * @param max_iter maximum number of iterations, 1000 by default
+         * @param order euler angle order of the target pose, "ZYX" by default
+         * @return VecX<LINK_NUM, FP> joint solution, angular unit UNIT
+         * @throw std::logic_error if the links are not initialised
+         * @throw std::invalid_argument if an argument is invalid or the initial guess is out of range
+         * @throw std::runtime_error if the iteration does not converge
+         */
+        virtual VecX<LINK_NUM, FP> ik(const VecX<TASK_DIM, FP> &pt,
                                       const JPt<LINK_NUM, FP> &q0,
-                                      const FP tol = 1e-6,
+                                      const FP tol = FP(1e-6),
                                       const int max_iter = 1000,
                                       const std::string &order = "ZYX")
         {
-            VecX<LINK_NUM, FP> q = q0;
-            int iter = 0;
-            FP lambda0 = 0.1, epsilon = 1e-6;
-
-            while(true) {
-                CPt<FP> p_cur = fk(q, false, order);
-
-                auto err = pt - p_cur;
-                if(err.norm() < tol) {
-                    return q;
-                }
-
-                auto J = jacob(q, false);
-
-                auto JtJ = J.transpose() * J;
-                auto I = MatX<LINK_NUM, LINK_NUM, FP>::Identity();
-
-                FP lambda = lambda0 * err.norm() / (err.norm() + epsilon);
-
-                auto dq = (JtJ + lambda * lambda * I).inverse() * J.transpose() * err;
-
-                q += dq;
-
-                if(iter++ >= max_iter) {
-                    throw std::invalid_argument("Inverse kinematics failed to converge, error norm: " +
-                                                std::to_string(err.norm()));
-                    q = q0;
-                    return q;
-                }
-            }
-
-            return q;
+            return kinematic_impl::ik(*this, pt, q0, tol, max_iter, order);
         }
 
-        virtual VecX<LINK_NUM, FP> ik(const CPt<FP> &pt,
-                                      const FP tol = 1e-6,
+        /**
+         * @brief Inverse kinematics starting from the current joint state
+         *
+         * @param pt target in task space: [x, y, z] for TASK_DIM == 3, or
+         *           [x, y, z, rx, ry, rz] for TASK_DIM == 6 (angular unit UNIT)
+         * @param tol convergence tolerance, 1e-6 by default
+         * @param max_iter maximum number of iterations, 1000 by default
+         * @param setj write the solution back into the joint state, false by default
+         * @param order euler angle order of the target pose, "ZYX" by default
+         * @return VecX<LINK_NUM, FP> joint solution, angular unit UNIT
+         */
+        virtual VecX<LINK_NUM, FP> ik(const VecX<TASK_DIM, FP> &pt,
+                                      const FP tol = FP(1e-6),
                                       const int max_iter = 1000,
                                       const bool setj = false,
                                       const std::string &order = "ZYX")
         {
-            VecX<LINK_NUM, FP> q0 = joints();
-            auto q = ik(pt, q0, tol, max_iter, order);
+            const VecX<LINK_NUM, FP> q0 = joints();
+            const VecX<LINK_NUM, FP> q = ik(pt, q0, tol, max_iter, order);
             if(setj) {
                 joints(q);
             }
             return q;
         }
 
-        /**
-         * @brief jacobian matrix
-         * @tparam DOF dimension of the jacobian matrix
-         * @tparam LINK_NUM link number of the jacobian matrix
-         * @tparam FP floating point type
-         * @param q joint angle or position vector, [q1, q2, ..., qn]
-         * @param settr whether to set the transformation matrix, default is false
-         * @return MatX<DOF, LINK_NUM, FP> jacobian matrix
-         */
-        virtual MatX<DOF, LINK_NUM, FP> jacob(const VecX<LINK_NUM, FP> &q, const bool settr = false)
-        {
-            auto q_ = q;
-            for(int i = 0; i < LINK_NUM; i++) {
-                if(UNIT == AngleUnit::DEG) {
-                    q_(i) = fmod<FP>(q(i), static_cast<FP>(360.0));
-                } else {
-                    q_(i) = fmod<FP>(q(i), static_cast<FP>(2 * EIGEN_PI));
-                }
-                if(!in_range(q_(i), links_[i].qlim())) {
-                    throw std::invalid_argument("q(" + std::to_string(i) + ") is out of range [" +
-                                                std::to_string(links_[i].qlim()(0)) + ", " +
-                                                std::to_string(links_[i].qlim()(1)) + "]");
-                }
-            }
-
-            MatX<DOF, LINK_NUM, FP> J = MatX<DOF, LINK_NUM, FP>::Zero();
-
-            // Initialize transformation matrices
-            MatX<4, 4, FP> T0_i[LINK_NUM + 1];
-            T0_i[0] = MatX<4, 4, FP>::Identity();
-
-            // Compute forward transformations
-            for(int i = 0; i < LINK_NUM; i++) {
-                FP alpha = links_[i].alpha(AngleUnit::RAD);
-                FP a = links_[i].a();
-
-                FP d, theta;
-
-                if(links_[i].jtype() == JointType::REVOLUTE) {
-                    if(UNIT == AngleUnit::DEG) {
-                        theta = deg2rad(q_(i));
-                    }
-
-                    theta += links_[i].offset(AngleUnit::RAD);
-                    d = links_[i].d();
-
-                } else {
-                    theta = links_[i].theta(AngleUnit::RAD);
-                    d = q_(i) + links_[i].offset();
-                }
-
-                FP st = sin(theta), ct = cos(theta);
-                FP sa = sin(alpha), ca = cos(alpha);
-
-                MatX<4, 4, FP> Ti;
-                Ti << ct, -st, 0, a, st * ca, ct * ca, -sa, -sa * d, st * sa, ct * sa, ca, ca * d, 0, 0, 0, 1;
-
-                T0_i[i + 1] = T0_i[i] * Ti;
-            }
-
-            // End effector position
-            VecX<3, FP> pe = T0_i[LINK_NUM].template block<3, 1>(0, 3);
-
-            // Compute Jacobian
-            for(int i = 0; i < LINK_NUM; i++) {
-                FP alpha = links_[i].alpha(AngleUnit::RAD);
-                FP a = links_[i].a();
-                // Rotation matrix for each link
-                // Rotation about x by alpha and translation along x by a to get joint-axis frame
-                MatX<4, 4, FP> rotx_alpha;
-                rotx_alpha << 1, 0, 0, 0, 0, cos(alpha), -sin(alpha), 0, 0, sin(alpha), cos(alpha), 0, 0, 0, 0, 1;
-
-                MatX<4, 4, FP> trans_x = MatX<4, 4, FP>::Identity();
-                trans_x.template block<3, 1>(0, 3) = VecX<3, FP>(a, 0, 0);
-
-                MatX<4, 4, FP> T_axis = T0_i[i] * rotx_alpha * trans_x;
-                VecX<3, FP> pi = T_axis.template block<3, 1>(0, 3); // origin of joint-axis frame
-                VecX<3, FP> zi = T_axis.template block<3, 1>(0, 2); // z-axis of joint-axis frame
-
-                if(links_[i].jtype() == JointType::REVOLUTE) {
-                    J.template block<3, 1>(0, i) = zi.cross(pe - pi);
-                    J.template block<3, 1>(3, i) = zi;
-                } else {
-                    J.template block<3, 1>(0, i) = zi;
-                    J.template block<3, 1>(3, i) = VecX<3, FP>::Zero();
-                }
-            }
-
-            if(settr) {
-                T_ = T0_i[LINK_NUM];
-            }
-
-            return J;
-        }
+        /* ------------------------------------------------------------------ model state */
 
         /**
-         * @brief pseudo-inverse of the jacobian matrix
-         * @tparam DOF dimension of the jacobian matrix
-         * @tparam LINK_NUM link number of the jacobian matrix
-         * @tparam FP floating point type
-         * @param q joint angle or position vector, [q1, q2, ..., qn]
-         * @param eps tolerance for pseudo-inverse, default is 1e-6
-         * @param settr set the transformation matrix, default is false
-         * @return MatX<LINK_NUM, DOF, FP> pseudo-inverse of the jacobian matrix
-         */
-        MatX<LINK_NUM, DOF, FP> pinvjacob(const VecX<LINK_NUM, FP> &q,
-                                          const FP eps = std::numeric_limits<FP>::epsilon(),
-                                          const bool settr = false)
-        {
-            return pinv(jacob(q, settr), eps);
-        }
-
-        /**
-         * @brief set joint angles
+         * @brief Set the joint state
          *
-         * @param q joint angle vector, [q1, q2, ..., qn]
+         * @param q joint vector, [q1, q2, ..., qn], angular unit UNIT
+         * @throw std::logic_error if the links are not initialised
+         * @throw std::invalid_argument if a joint value is out of range
          */
         void joints(const VecX<LINK_NUM, FP> &q)
         {
-            auto q_ = q;
+            check_joints(q);
             for(int i = 0; i < LINK_NUM; i++) {
-                if(UNIT == AngleUnit::DEG) {
-                    q_(i) = fmod<FP>(q(i), static_cast<FP>(360.0));
-                } else {
-                    q_(i) = fmod<FP>(q(i), static_cast<FP>(2 * EIGEN_PI));
-                }
-                if(!in_range(q_(i), links_[i].qlim())) {
-                    throw std::invalid_argument("q(" + std::to_string(i) + ") is out of range [" +
-                                                std::to_string(links_[i].qlim()(0)) + ", " +
-                                                std::to_string(links_[i].qlim()(1)) + "]");
-                }
-            }
-            for(int i = 0; i < LINK_NUM; i++) {
-                if(links_[i].jtype() == JointType::REVOLUTE) {
-                    links_[i].theta(q_(i), UNIT);
-                } else {
-                    links_[i].d(q_(i));
-                }
+                links_[i].q(q(i), UNIT);
             }
         }
 
         /**
-         * @brief joint angle vector
+         * @brief Read the joint state
          *
-         * @param unit angle unit, default is DEG
-         * @return JPt<LINK_NUM, FP> joint angle vector, [q1, q2, ..., qn]
+         * @return JPt<LINK_NUM, FP> joint vector, [q1, q2, ..., qn], angular unit UNIT
+         * @throw std::logic_error if the links are not initialised
          */
         JPt<LINK_NUM, FP> joints() const
         {
+            check_init();
             JPt<LINK_NUM, FP> q;
             for(int i = 0; i < LINK_NUM; i++) {
-                if(links_[i].jtype() == JointType::REVOLUTE) {
-                    q(i) = links_[i].theta(UNIT);
-                } else {
-                    q(i) = links_[i].d();
-                }
+                q(i) = links_[i].q(UNIT);
             }
             return q;
         }
 
         /**
-         * @brief set joint offsets
+         * @brief Set the joint zero offsets
          *
-         * @param offset joint offset vector, [o1, o2, ..., on]
+         * @param offset offset vector, [o1, ..., on]; unit UNIT for revolute joints, mm for prismatic ones
+         * @throw std::logic_error if the links are not initialised
          */
         void offsets(const VecX<LINK_NUM, FP> &offset)
         {
+            check_init();
             for(int i = 0; i < LINK_NUM; i++) {
                 links_[i].offset(offset(i), UNIT);
             }
         }
 
         /**
-         * @brief joint offset vector
+         * @brief Read the joint zero offsets
          *
-         * @param unit angle unit, default is DEG
-         * @return VecX<LINK_NUM, FP> joint offset vector, [o1, o2, ..., on]
+         * @return VecX<LINK_NUM, FP> offset vector; unit UNIT for revolute joints, mm for prismatic ones
+         * @throw std::logic_error if the links are not initialised
          */
         VecX<LINK_NUM, FP> offsets() const
         {
+            check_init();
             VecX<LINK_NUM, FP> offset;
             for(int i = 0; i < LINK_NUM; i++) {
                 offset(i) = links_[i].offset(UNIT);
@@ -391,16 +387,141 @@ namespace robospace {
             return offset;
         }
 
+        /**
+         * @brief Robot name
+         */
+        const std::string &name() const { return name_; }
+
+        /**
+         * @brief Link list
+         */
+        const std::vector<RoboLink<FP, UNIT>> &links() const { return links_; }
+
+        /**
+         * @brief Homogeneous transform most recently cached through settr
+         */
+        const MatX<4, 4, FP> &tr() const { return T_; }
+
+        /* ------------------------------------------------------------------ advanced interface
+         * Model primitives exposed for the algorithm layer (robokinematic.hpp) and for
+         * externally supplied algorithms. They are low level: no validation beyond the
+         * documented exceptions is performed.
+         */
+
+        /**
+         * @brief DH joint variable and offset of link i (internal units: rad / mm)
+         *
+         * revolute joint:  theta = q + theta_const + offset, d = d_const
+         * prismatic joint: theta = theta_const, d = q + d_const + offset
+         */
+        void dh_terms(const int i, const FP qi, FP &theta, FP &d) const
+        {
+            const RoboLink<FP, UNIT> &link = links_[i];
+            if(link.jtype() == JointType::REVOLUTE) {
+                const FP qr = (UNIT == AngleUnit::DEG) ? deg2rad<FP>(qi) : qi;
+                theta = qr + link.theta(AngleUnit::RAD) + link.offset(AngleUnit::RAD);
+                d = link.d();
+            } else {
+                theta = link.theta(AngleUnit::RAD);
+                d = qi + link.d() + link.offset();
+            }
+        }
+
+        /**
+         * @brief Single link modified DH transform Rx(alpha) * Dx(a) * Rz(theta) * Dz(d)
+         */
+        MatX<4, 4, FP> dh_matrix(const RoboLink<FP, UNIT> &link, const FP theta, const FP d) const
+        {
+            const FP alpha = link.alpha(AngleUnit::RAD);
+            const FP a = link.a();
+            const FP st = std::sin(theta), ct = std::cos(theta);
+            const FP sa = std::sin(alpha), ca = std::cos(alpha);
+
+            MatX<4, 4, FP> Ti;
+            Ti << ct, -st, 0, a, //
+                    st * ca, ct * ca, -sa, -sa * d, //
+                    st * sa, ct * sa, ca, ca * d, //
+                    0, 0, 0, 1;
+            return Ti;
+        }
+
+        /**
+         * @brief Validate that the links have been configured
+         * @throw std::logic_error if they have not
+         */
+        void check_init() const
+        {
+            if(!initialized()) {
+                throw std::logic_error("RoboChain: links are not initialized");
+            }
+        }
+
+        /**
+         * @brief Validate that the joint values are inside their limits
+         * @throw std::logic_error if the links are not initialised
+         * @throw std::invalid_argument if a value is out of range (message includes the joint index)
+         */
+        void check_joints(const VecX<LINK_NUM, FP> &q) const
+        {
+            check_init();
+            for(int i = 0; i < LINK_NUM; i++) {
+                const VecX<2, FP> lim = links_[i].qlim(UNIT);
+                if(!in_range<FP>(q(i), lim)) {
+                    throw std::invalid_argument("q(" + std::to_string(i) + ") is out of range [" +
+                                                std::to_string(lim(0)) + ", " + std::to_string(lim(1)) +
+                                                "], got " + std::to_string(q(i)));
+                }
+            }
+        }
+
     private:
         std::string name_;
         std::vector<RoboLink<FP, UNIT>> links_;
-        MatX<4, 4, FP> T_ = MatX<4, 4, FP>::Identity();
-
-    public:
-        const std::string &name() const { return name_; }
-        const std::vector<RoboLink<FP, UNIT>> &links() const { return links_; }
-        const MatX<4, 4, FP> &tr() const { return T_; }
+        MatX<4, 4, FP> T_{ MatX<4, 4, FP>::Identity() };
     };
+
+    /**
+     * @brief Reserved model-layer extension point
+     *
+     * RoboSpace is the model layer placeholder: it derives from RoboChain and adds nothing yet.
+     * It exists so that robot models can be given a dedicated entry point that follows the
+     * ChainTopology tag without changing RoboChain itself.
+     */
+    template<int TASK_DIM, int LINK_NUM, typename FP = double, AngleUnit UNIT = AngleUnit::DEG>
+    class RoboSpace : public RoboChain<TASK_DIM, LINK_NUM, FP, UNIT> {
+    public:
+        RoboSpace() = default;
+        ~RoboSpace() = default;
+    };
+
+    /*
+     * ----------------------------------------------------------------------------
+     * Reserved: closed / parallel chain support
+     * ----------------------------------------------------------------------------
+     * Closed mechanisms are NOT implemented yet. Their API will be a separate class
+     * family, so that adding it can never change the meaning of anything above:
+     *
+     *   template<int TASK_DIM, int NUM_BRANCH, int MAX_JOINT_PER_BRANCH,
+     *            typename FP = double, AngleUnit UNIT = AngleUnit::DEG>
+     *   class RoboClosedChain;
+     *
+     * The intended differences with respect to RoboChain are:
+     *   - the model holds several serial branches instead of a single link list, so a
+     *     joint is addressed by (branch index, joint index) rather than by a flat index;
+     *   - joints are split into actuated and passive ones (see ChainTopology and the
+     *     planned JointRole tag), because the passive joints are determined by the
+     *     loop closure constraint rather than commanded directly;
+     *   - fk() becomes an implicit problem: the passive joints are solved so that all
+     *     branches agree on the platform pose, reusing the damped least squares solver
+     *     and the branch Jacobians implemented in robokinematic.hpp;
+     *   - ik() solves for the actuated joints only, using the platform Jacobian obtained
+     *     from the branch Jacobians through the implicit function theorem;
+     *   - topology() reports ChainTopology::CLOSED.
+     *
+     * Generic user code should therefore switch on `Model::topology` (or use the
+     * concrete class it needs) instead of assuming a flat joint indexing scheme.
+     * ----------------------------------------------------------------------------
+     */
 
 } // namespace robospace
 

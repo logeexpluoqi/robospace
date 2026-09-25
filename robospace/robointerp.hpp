@@ -17,4 +17,4 @@ namespace robospace {
 
 } // namespace robospace
 
-#endif // _ROBOTRAJECTORY_HPP_
+#endif // _ROBOINTERP_HPP_

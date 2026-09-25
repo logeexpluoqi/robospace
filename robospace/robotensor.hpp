@@ -17,37 +17,49 @@ namespace robospace {
     /**
      * @brief Kronecker product of two matrices
      *
-     * @param A input m x n Matrix
-     * @param B input p x q Matrix
-     * @return m*p x n*q Matrix
+     * The result C = A (x) B is an (m*p) x (n*q) matrix whose (i,j) block is A(i,j) * B.
+     * The scalar type follows Eigen's binary operator promotion of the operands.
+     *
+     * @param A input m x n matrix
+     * @param B input p x q matrix
+     * @return m*p x n*q matrix
      */
     template<typename DerivedA, typename DerivedB>
-    Eigen::Matrix<typename DerivedA::Scalar, Eigen::Dynamic, Eigen::Dynamic> kron(const Eigen::MatrixBase<DerivedA> &A,
-                                                                                  const Eigen::MatrixBase<DerivedB> &B)
+    auto kron(const Eigen::MatrixBase<DerivedA> &A, const Eigen::MatrixBase<DerivedB> &B)
+            -> Eigen::Matrix<typename Eigen::ScalarBinaryOpTraits<typename DerivedA::Scalar,
+                                                                  typename DerivedB::Scalar>::ReturnType,
+                             Eigen::Dynamic,
+                             Eigen::Dynamic>
     {
-        using Scalar = typename DerivedA::Scalar;
-        int rows = A.rows() * B.rows();
-        int cols = A.cols() * B.cols();
-        Eigen::Matrix<Scalar, Eigen::Dynamic, Eigen::Dynamic> Y(rows, cols);
+        using Scalar =
+                typename Eigen::ScalarBinaryOpTraits<typename DerivedA::Scalar, typename DerivedB::Scalar>::ReturnType;
+        const auto Ac = A.template cast<Scalar>();
+        const auto Bc = B.template cast<Scalar>();
 
-        for(int i = 0; i < A.rows(); ++i) {
-            for(int j = 0; j < A.cols(); ++j) {
-                int block_row = i * B.rows();
-                int block_col = j * B.cols();
-                Y.block(block_row, block_col, B.rows(), B.cols()) = A(i, j) * B;
+        Eigen::Matrix<Scalar, Eigen::Dynamic, Eigen::Dynamic> Y(Ac.rows() * Bc.rows(), Ac.cols() * Bc.cols());
+        for(Eigen::Index i = 0; i < Ac.rows(); ++i) {
+            for(Eigen::Index j = 0; j < Ac.cols(); ++j) {
+                Y.block(i * Bc.rows(), j * Bc.cols(), Bc.rows(), Bc.cols()) = Ac(i, j) * Bc;
             }
         }
         return Y;
     }
 
     /**
-     * @brief generate M matrix for solving Ai * X = Y * Bi, (i >= 2)
-     *        Form: M z = 0, where z = [vec(X); vec(Y)]
-     *        Mi = [ kron(I_a, Ai),  -kron(Bi^T, I_b) ]
+     * @brief Build the constraint matrix for solving Ai * X = Y * Bi (i >= 2)
      *
-     * @param Ai input m x n matrix expression
-     * @param Bi input p x q matrix expression
-     * @return Mi, a (m*p) x (n*q*2) matrix
+     * With Ai of size m x n and Bi of size p x q, the unknowns are X (n x q) and
+     * Y (m x p). Vectorising both sides with the column-stacking operator vec(.)
+     * using vec(A X) = (I (x) A) vec(X) and vec(Y B) = (B^T (x) I) vec(Y) yields the
+     * homogeneous linear system
+     *     M z = 0,  z = [vec(X); vec(Y)]
+     * where
+     *     M = [ (I_q (x) A) , -(B^T (x) I_m) ]
+     * of size (m*q) x (n*q + m*p). The number of observation columns is q = Bi.cols().
+     *
+     * @param Ai input m x n matrix
+     * @param Bi input p x q matrix
+     * @return M of size (m*q) x (n*q + m*p)
      */
     template<typename DerivedA, typename DerivedB>
     auto vecmat(const Eigen::MatrixBase<DerivedA> &Ai, const Eigen::MatrixBase<DerivedB> &Bi)
@@ -55,17 +67,19 @@ namespace robospace {
         using Scalar =
                 typename Eigen::ScalarBinaryOpTraits<typename DerivedA::Scalar, typename DerivedB::Scalar>::ReturnType;
 
-        const Eigen::Index arows = Ai.rows();
-        const Eigen::Index acols = Ai.cols();
-        const Eigen::Index brows = Bi.rows();
-        const Eigen::Index bcols = Bi.cols();
+        const Eigen::Index arows = Ai.rows(); // m
+        const Eigen::Index acols = Ai.cols(); // n
+        const Eigen::Index brows = Bi.rows(); // p
+        const Eigen::Index bcols = Bi.cols(); // q
 
-        Eigen::Matrix<Scalar, Eigen::Dynamic, Eigen::Dynamic> Mi(arows * brows, acols * bcols * 2);
+        Eigen::Matrix<Scalar, Eigen::Dynamic, Eigen::Dynamic> Mi(arows * bcols, acols * bcols + arows * brows);
 
-        auto Ia = Eigen::Matrix<Scalar, Eigen::Dynamic, Eigen::Dynamic>::Identity(arows, arows);
-        auto Ib = Eigen::Matrix<Scalar, Eigen::Dynamic, Eigen::Dynamic>::Identity(brows, brows);
+        // first block: I_q (x) A acting on vec(X)
+        auto Iq = Eigen::Matrix<Scalar, Eigen::Dynamic, Eigen::Dynamic>::Identity(bcols, bcols);
+        // second block: B^T (x) I_m acting on vec(Y)
+        auto Im = Eigen::Matrix<Scalar, Eigen::Dynamic, Eigen::Dynamic>::Identity(arows, arows);
 
-        Mi << kron(Ia, Ai.template cast<Scalar>()), -kron(Bi.transpose().template cast<Scalar>(), Ib);
+        Mi << kron(Iq, Ai.template cast<Scalar>()), -kron(Bi.transpose().template cast<Scalar>(), Im);
 
         return Mi;
     }

@@ -1,88 +1,137 @@
 /**
  * Author: luoqi
  * Created Date: 2025-12-05 00:43:23
- * Last Modified: 2026-04-06 21:53:7
+ * Last Modified: 2026-09-24 00:00:00
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
- * Description:
+ * Description: Basic robotics math utilities: angle/unit conversion, conversion
+ *              among attitude representations, matrix rank and pseudo-inverse.
  */
 
 #ifndef _ROBOMATH_HPP_
 #define _ROBOMATH_HPP_
 
+#include <cmath>
+#include <limits>
+#include <stdexcept>
+#include <string>
+
 #include <Eigen/Dense>
+#include <Eigen/Geometry>
+
 #include "robotype.h"
 
 namespace robospace {
 
     /**
-     * @brief Convert a degree to a radian
+     * @brief Pi constant
      *
-     * @param deg Degree
-     * @return T Radian
+     * Defined in-library instead of using M_PI to avoid depending on POSIX macros
+     */
+    template<typename T = double>
+    constexpr T kPi = T(3.141592653589793238462643383279502884L);
+
+    namespace detail {
+        /**
+         * @brief Parse an euler order string into the three rotation axis indices
+         *        in {0=x, 1=y, 2=z}
+         *
+         * @param order rotation order, one of XYZ/YXZ/YZX/XZY/ZXY/ZYX (case insensitive)
+         * @param axis output, axis[k] is the k-th applied rotation axis
+         * @throw std::invalid_argument if the order string is invalid
+         */
+        inline void euler_order_axes(const std::string &order, int axis[3])
+        {
+            std::string key = order;
+            for(auto &c : key) {
+                c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+            }
+            if(key == "ZYX") {
+                axis[0] = 2; axis[1] = 1; axis[2] = 0;
+            } else if(key == "XYZ") {
+                axis[0] = 0; axis[1] = 1; axis[2] = 2;
+            } else if(key == "YXZ") {
+                axis[0] = 1; axis[1] = 0; axis[2] = 2;
+            } else if(key == "YZX") {
+                axis[0] = 1; axis[1] = 2; axis[2] = 0;
+            } else if(key == "XZY") {
+                axis[0] = 0; axis[1] = 2; axis[2] = 1;
+            } else if(key == "ZXY") {
+                axis[0] = 2; axis[1] = 0; axis[2] = 1;
+            } else {
+                throw std::invalid_argument("Invalid euler angle order: " + order);
+            }
+        }
+    } // namespace detail
+
+    /**
+     * @brief Convert degrees to radians
+     *
+     * @param deg angle in degrees
+     * @return T angle in radians
      */
     template<typename T = double>
     constexpr auto deg2rad(const T deg) -> T
     {
-        return deg * M_PI / 180.0;
+        return deg * kPi<T> / T(180);
     }
 
     /**
      * @brief Convert a degree vector to a radian vector
      *
-     * @param deg Degree vector
-     * @return VecX<DYNAMIC, T> Radian vector
+     * @param deg vector in degrees
+     * @return VecX<N, T> vector in radians
      */
     template<int N = DYNAMIC, typename T = double>
-    constexpr auto deg2rad(const VecX<N, T> &deg) -> VecX<N, T>
+    auto deg2rad(const VecX<N, T> &deg) -> VecX<N, T>
     {
-        return deg * M_PI / 180.0;
+        return deg * (kPi<T> / T(180));
     }
 
     /**
-     * @brief Convert a radian to a degree
+     * @brief Convert radians to degrees
      *
-     * @param rad Radian
-     * @return T Degree
+     * @param rad angle in radians
+     * @return T angle in degrees
      */
     template<typename T = double>
-    constexpr auto rad2deg(T rad) -> T
+    constexpr auto rad2deg(const T rad) -> T
     {
-        return rad * 180.0 / M_PI;
+        return rad * T(180) / kPi<T>;
     }
 
     /**
      * @brief Convert a radian vector to a degree vector
      *
-     * @param rad Radian vector
-     * @return VecX<DYNAMIC, T> Degree vector
+     * @param rad vector in radians
+     * @return VecX<N, T> vector in degrees
      */
     template<int N = DYNAMIC, typename T = double>
-    constexpr auto rad2deg(const VecX<N, T> &rad) -> VecX<N, T>
+    auto rad2deg(const VecX<N, T> &rad) -> VecX<N, T>
     {
-        return rad * 180.0 / M_PI;
+        return rad * (T(180) / kPi<T>);
     }
 
     /**
-     * @brief Calculate the modulus of a number
+     * @brief Floating point modulo, the result takes the sign of x
      *
-     * @param x Number
-     * @param y Modulus
-     * @return T Modulus of x
+     * @param x dividend
+     * @param y divisor
+     * @return T x modulo y
      */
     template<typename T = double>
-    constexpr auto fmod(const T x, const T y) -> T
+    auto fmod(const T x, const T y) -> T
     {
         return std::fmod(x, y);
     }
 
     /**
-     * @brief Check if a number is in a range
+     * @brief Check whether a value lies inside a closed interval
      *
-     * @param x Number
-     * @param lim Range limit vector, [min, max]
-     * @return true If x is in range
-     * @return false If x is not in range
+     * @param x value
+     * @param lim lower and upper bounds, [min, max]
+     * @return true if inside the interval
+     * @return false otherwise
      */
     template<typename T = double>
     bool in_range(const T x, const VecX<2, T> &lim)
@@ -91,11 +140,11 @@ namespace robospace {
     }
 
     /**
-     * @brief Clip a number to a range
+     * @brief Clamp a value into a closed interval
      *
-     * @param x Number
-     * @param lim Range limit vector, [min, max]
-     * @return T Clipped number
+     * @param x value
+     * @param lim lower and upper bounds, [min, max]
+     * @return T clamped value
      */
     template<typename T = double>
     T clip(const T x, const VecX<2, T> &lim)
@@ -104,194 +153,181 @@ namespace robospace {
     }
 
     /**
-     * @brief Convert a quaternion to a euler angle vector
+     * @brief Convert euler angles to a rotation matrix
      *
-     * @tparam T Number type
-     * @param UNIT Angle unit, default is DEG
-     * @param q Quaternion
-     * @param order Euler angle order, default is "ZYX"
-     * @return VecX<3, T> Euler angle vector, [rx, ry, rz]
-     */
-    template<typename T = double, AngleUnit UNIT = AngleUnit::DEG>
-    VecX<4, T> quat2eul(const VecX<4, T> &q, const std::string &order = "ZYX")
-    {
-        MatX<3, 3, T> R = q.toRotationMatrix();
-        VecX<3, T> eul = rot2eul(R, order);
-        if(UNIT == AngleUnit::DEG) {
-            eul = rad2deg<3, T>(eul);
-        }
-        return eul;
-    }
-
-    /**
-     * @brief Convert a euler angle vector to a quaternion
+     * Library-wide convention: the input vector is always [rx, ry, rz], i.e. each
+     * component corresponds to a fixed axis regardless of the order; `order` only
+     * defines the sequence of the three elementary rotations:
+     *     R = A(order[0], e(order[0])) * A(order[1], e(order[1])) * A(order[2], e(order[2]))
+     * for example order = "ZYX" gives R = Rz(rz) * Ry(ry) * Rx(rx).
      *
-     * @tparam T Number type
-     * @tparam UNIT Angle unit, default is DEG
-     * @param eul Euler angle vector, [rx, ry, rz]
-     * @param order Euler angle order, default is "ZYX"
-     * @return VecX<4, T> Quaternion
-     */
-    template<typename T = double, AngleUnit UNIT = AngleUnit::DEG>
-    MatX<3, 3, T> eul2quat(const VecX<3, T> &eul, const std::string &order = "ZYX")
-    {
-        VecX<3, T> eul_ = eul;
-        if(UNIT == AngleUnit::DEG) {
-            eul_ = deg2rad<3, T>(eul);
-        }
-        MatX<3, 3, T> R = eul2rot(eul_, order);
-        return R.toRotationQuaternion();
-    }
-
-    /**
-     * @brief Convert a quaternion to a rotation matrix
-     *
-     * @tparam T Number type
-     * @param q Quaternion
-     * @return MatX<3, 3, T> Rotation matrix
-     */
-    template<typename T = double>
-    MatX<3, 3, T> quat2rot(const VecX<4, T> &q)
-    {
-        return q.toRotationMatrix();
-    }
-
-    /**
-     * @brief Convert a rotation matrix to a quaternion
-     *
-     * @tparam T Number type
-     * @param R Rotation matrix
-     * @return VecX<4, T> Quaternion
-     */
-    template<typename T = double>
-    VecX<4, T> rot2quat(const MatX<3, 3, T> &R)
-    {
-        return R.toRotationQuaternion();
-    }
-
-    /**
-     * @brief Convert a rotation matrix to a euler angle vector
-     *
-     * @param R Rotation matrix
-     * @param order Euler angle order, default is "ZYX"
-     * @return VecX<3, T> Euler angle vector, [rx, ry, rz]
-     */
-    template<typename T = double, AngleUnit UNIT = AngleUnit::DEG>
-    VecX<3, T> rot2eul(const MatX<3, 3, T> &R, const std::string &order = "ZYX")
-    {
-        VecX<3, T> eul;
-        if((order == "ZYX") || (order == "zyx")) {
-            eul = R.canonicalEulerAngles(2, 1, 0); // Z-Y-X
-        } else if((order == "XYZ") || (order == "xyz")) {
-            eul = R.canonicalEulerAngles(0, 1, 2); // X-Y-Z
-        } else if((order == "YXZ") || (order == "yxz")) {
-            eul = R.canonicalEulerAngles(1, 0, 2); // Y-X-Z
-        } else if((order == "YZX") || (order == "yzx")) {
-            eul = R.canonicalEulerAngles(1, 2, 0); // Y-Z-X
-        } else if((order == "XZY") || (order == "xzy")) {
-            eul = R.canonicalEulerAngles(0, 2, 1); // X-Z-Y
-        } else if((order == "ZXY") || (order == "zxy")) {
-            eul = R.canonicalEulerAngles(2, 0, 1); // Z-X-Y
-        } else {
-            throw std::runtime_error("Invalid euler angle order");
-        }
-        if(UNIT == AngleUnit::DEG) {
-            eul = rad2deg<3, T>(eul);
-        }
-        return eul;
-    }
-
-    /**
-     * @brief Convert a euler angle vector to a rotation matrix
-     *
-     * @param eul Euler angle vector, [rx, ry, rz]
-     * @param order Euler angle order, default is "ZYX"
-     * @return MatX<3, 3, T> Rotation matrix
+     * @tparam T scalar type
+     * @tparam UNIT unit of the input angles, DEG by default
+     * @param eul euler angles, [rx, ry, rz]
+     * @param order rotation order, "ZYX" by default
+     * @return MatX<3, 3, T> rotation matrix
+     * @throw std::invalid_argument if the order is invalid
      */
     template<typename T = double, AngleUnit UNIT = AngleUnit::DEG>
     MatX<3, 3, T> eul2rot(const VecX<3, T> &eul, const std::string &order = "ZYX")
     {
-        auto eul_ = eul;
+        int axis[3];
+        detail::euler_order_axes(order, axis);
+
+        VecX<3, T> e = eul;
         if(UNIT == AngleUnit::DEG) {
-            eul_ = deg2rad<3, T>(eul);
+            e = deg2rad<3, T>(eul);
         }
+
         MatX<3, 3, T> R = MatX<3, 3, T>::Identity();
-        if((order == "ZYX") || (order == "zyx")) {
-            R = Eigen::AngleAxis(eul_(2), VecX<3, T>::UnitZ()) * Eigen::AngleAxis(eul_(1), VecX<3, T>::UnitY()) *
-                Eigen::AngleAxis(eul_(0), VecX<3, T>::UnitX()).toRotationMatrix();
-        } else if((order == "XYZ") || (order == "xyz")) {
-            R = Eigen::AngleAxis(eul_(0), VecX<3, T>::UnitX()) * Eigen::AngleAxis(eul_(1), VecX<3, T>::UnitY()) *
-                Eigen::AngleAxis(eul_(2), VecX<3, T>::UnitZ()).toRotationMatrix();
-        } else if((order == "YXZ") || (order == "yxz")) {
-            R = Eigen::AngleAxis(eul_(1), VecX<3, T>::UnitY()) * Eigen::AngleAxis(eul_(0), VecX<3, T>::UnitX()) *
-                Eigen::AngleAxis(eul_(2), VecX<3, T>::UnitZ()).toRotationMatrix();
-        } else if((order == "YZX") || (order == "yzx")) {
-            R = Eigen::AngleAxis(eul_(1), VecX<3, T>::UnitY()) * Eigen::AngleAxis(eul_(2), VecX<3, T>::UnitZ()) *
-                Eigen::AngleAxis(eul_(0), VecX<3, T>::UnitX()).toRotationMatrix();
-        } else if((order == "XZY") || (order == "xzy")) {
-            R = Eigen::AngleAxis(eul_(0), VecX<3, T>::UnitX()) * Eigen::AngleAxis(eul_(2), VecX<3, T>::UnitZ()) *
-                Eigen::AngleAxis(eul_(1), VecX<3, T>::UnitY()).toRotationMatrix();
-        } else if((order == "ZXY") || (order == "zxy")) {
-            R = Eigen::AngleAxis(eul_(2), VecX<3, T>::UnitZ()) * Eigen::AngleAxis(eul_(0), VecX<3, T>::UnitX()) *
-                Eigen::AngleAxis(eul_(1), VecX<3, T>::UnitY()).toRotationMatrix();
-        } else {
-            throw std::runtime_error("Invalid euler angle order");
+        for(int k = 0; k < 3; k++) {
+            VecX<3, T> unit_axis = VecX<3, T>::Zero();
+            unit_axis(axis[k]) = T(1);
+            R = R * Eigen::AngleAxis<T>(e(axis[k]), unit_axis).toRotationMatrix();
         }
         return R;
     }
 
     /**
-     * @brief Convert a transformation matrix to a pose vector
+     * @brief Convert a rotation matrix to euler angles
      *
-     * @param tform Transformation matrix
-     * @param order Euler angle order, default is "ZYX"
-     * @return VecX<6, T> Pose vector, [x, y, z, rx, ry, rz]
+     * Exactly inverse to eul2rot: the result is always [rx, ry, rz] and `order` only
+     * selects the decomposition sequence. The solution is unique away from singular
+     * poses; at gimbal lock (middle angle = +-90 deg) there are infinitely many
+     * solutions and the canonical one returned here keeps |middle angle| <= 90 deg.
+     *
+     * @tparam T scalar type
+     * @tparam UNIT unit of the output angles, DEG by default
+     * @param R rotation matrix
+     * @param order rotation order, "ZYX" by default
+     * @return VecX<3, T> euler angles, [rx, ry, rz]
+     * @throw std::invalid_argument if the order is invalid
+     */
+    template<typename T = double, AngleUnit UNIT = AngleUnit::DEG>
+    VecX<3, T> rot2eul(const MatX<3, 3, T> &R, const std::string &order = "ZYX")
+    {
+        int axis[3];
+        detail::euler_order_axes(order, axis);
+
+        // canonicalEulerAngles(a0, a1, a2) satisfies R = A(a0, r0) * A(a1, r1) * A(a2, r2),
+        // so r(k) is the angle about axis[k] and must be scattered back into [rx, ry, rz]
+        VecX<3, T> r = R.template cast<T>().canonicalEulerAngles(axis[0], axis[1], axis[2]);
+
+        VecX<3, T> eul;
+        for(int k = 0; k < 3; k++) {
+            eul(axis[k]) = r(k);
+        }
+        if(UNIT == AngleUnit::DEG) {
+            eul = rad2deg<3, T>(eul);
+        }
+        return eul;
+    }
+
+    /**
+     * @brief Convert a homogeneous transform to a pose vector
+     *
+     * @tparam T scalar type
+     * @tparam UNIT unit of the attitude angles, DEG by default
+     * @param tform homogeneous transform matrix
+     * @param order euler rotation order, "ZYX" by default
+     * @return VecX<6, T> pose vector, [x, y, z, rx, ry, rz]
+     * @throw std::invalid_argument if the order is invalid
      */
     template<typename T = double, AngleUnit UNIT = AngleUnit::DEG>
     VecX<6, T> tform2trvec(const MatX<4, 4, T> &tform, const std::string &order = "ZYX")
     {
         VecX<6, T> p;
-        p.template block<3, 1>(0, 0) = tform.template block<3, 1>(0, 3);
-        p.template block<3, 1>(3, 0) = rot2eul<T, UNIT>(tform.template block<3, 3>(0, 0), order);
-        if((order == "ZYX") || (order == "zyx")) {
-            p.template block<3, 1>(3, 0) = VecX<3, T>{ p(5), p(4), p(3) };
-        } else if((order == "XYZ") || (order == "xyz")) {
-            p.template block<3, 1>(3, 0) = VecX<3, T>{ p(3), p(4), p(5) };
-        } else if((order == "YXZ") || (order == "yxz")) {
-            p.template block<3, 1>(3, 0) = VecX<3, T>{ p(4), p(3), p(5) };
-        } else if((order == "YZX") || (order == "yzx")) {
-            p.template block<3, 1>(3, 0) = VecX<3, T>{ p(4), p(5), p(3) };
-        } else if((order == "XZY") || (order == "xzy")) {
-            p.template block<3, 1>(3, 0) = VecX<3, T>{ p(3), p(5), p(4) };
-        } else if((order == "ZXY") || (order == "zxy")) {
-            p.template block<3, 1>(3, 0) = VecX<3, T>{ p(5), p(3), p(4) };
-        } else {
-            throw std::runtime_error("Invalid euler angle order");
-        }
-
+        p.template head<3>() = tform.template block<3, 1>(0, 3);
+        p.template tail<3>() = rot2eul<T, UNIT>(tform.template block<3, 3>(0, 0), order);
         return p;
     }
 
     /**
-     * @brief Convert a pose vector to a transformation matrix
+     * @brief Convert a pose vector to a homogeneous transform
      *
-     * @param p Pose vector, [x, y, z, rx, ry, rz]
-     * @return MatX<4, 4, T> Transformation matrix
+     * Exactly inverse to tform2trvec.
+     *
+     * @tparam T scalar type
+     * @tparam UNIT unit of the attitude angles, DEG by default
+     * @param p pose vector, [x, y, z, rx, ry, rz]
+     * @param order euler rotation order, "ZYX" by default
+     * @return MatX<4, 4, T> homogeneous transform matrix
+     * @throw std::invalid_argument if the order is invalid
      */
     template<typename T = double, AngleUnit UNIT = AngleUnit::DEG>
     MatX<4, 4, T> trvec2tform(const VecX<6, T> &p, const std::string &order = "ZYX")
     {
         MatX<4, 4, T> tform = MatX<4, 4, T>::Identity();
-        tform.template block<3, 3>(0, 0) = eul2rot<T, UNIT>(p.template block<3, 1>(3, 0), order);
-        tform.template block<3, 1>(0, 3) = p.template block<3, 1>(0, 0);
+        tform.template block<3, 3>(0, 0) = eul2rot<T, UNIT>(p.template tail<3>(), order);
+        tform.template block<3, 1>(0, 3) = p.template head<3>();
         return tform;
     }
 
     /**
-     * @brief Inverse of a tform transformation matrix
+     * @brief Convert a quaternion to a rotation matrix
      *
-     * @param tform tform transformation matrix
-     * @return MatX<4, 4, T> Inverse of tform
+     * @tparam T scalar type
+     * @param q quaternion, normalised internally
+     * @return MatX<3, 3, T> rotation matrix
+     */
+    template<typename T = double>
+    MatX<3, 3, T> quat2rot(const Eigen::Quaternion<T> &q)
+    {
+        return q.normalized().toRotationMatrix();
+    }
+
+    /**
+     * @brief Convert a rotation matrix to a quaternion
+     *
+     * @tparam T scalar type
+     * @param R rotation matrix, must be orthonormal with determinant +1
+     * @return Eigen::Quaternion<T> unit quaternion
+     */
+    template<typename T = double>
+    Eigen::Quaternion<T> rot2quat(const MatX<3, 3, T> &R)
+    {
+        Eigen::Quaternion<T> q(R);
+        return q.normalized();
+    }
+
+    /**
+     * @brief Convert a quaternion to euler angles
+     *
+     * @tparam T scalar type
+     * @tparam UNIT unit of the output angles, DEG by default
+     * @param q quaternion, normalised internally
+     * @param order euler rotation order, "ZYX" by default
+     * @return VecX<3, T> euler angles, [rx, ry, rz]
+     */
+    template<typename T = double, AngleUnit UNIT = AngleUnit::DEG>
+    VecX<3, T> quat2eul(const Eigen::Quaternion<T> &q, const std::string &order = "ZYX")
+    {
+        return rot2eul<T, UNIT>(quat2rot<T>(q), order);
+    }
+
+    /**
+     * @brief Convert euler angles to a quaternion
+     *
+     * @tparam T scalar type
+     * @tparam UNIT unit of the input angles, DEG by default
+     * @param eul euler angles, [rx, ry, rz]
+     * @param order euler rotation order, "ZYX" by default
+     * @return Eigen::Quaternion<T> unit quaternion
+     */
+    template<typename T = double, AngleUnit UNIT = AngleUnit::DEG>
+    Eigen::Quaternion<T> eul2quat(const VecX<3, T> &eul, const std::string &order = "ZYX")
+    {
+        return Eigen::Quaternion<T>(eul2rot<T, UNIT>(eul, order));
+    }
+
+    /**
+     * @brief Inverse of a homogeneous transform
+     *
+     * Exploits the rigid body structure instead of a general matrix inverse:
+     *     T = [R t; 0 1]  =>  T^-1 = [R^T, -R^T t; 0 1]
+     *
+     * @param tform homogeneous transform matrix
+     * @return MatX<4, 4, T> inverse transform
      */
     template<typename T = double>
     MatX<4, 4, T> itform(const MatX<4, 4, T> &tform)
@@ -303,23 +339,33 @@ namespace robospace {
     }
 
     /**
-     * @brief Rank of a matrix
+     * @brief Matrix rank based on full-pivot LU decomposition
      *
-     * @param mat Matrix
-     * @return int Rank of mat
+     * Accepts any matrix expression (e.g. a matrix product); the input is evaluated
+     * into a concrete matrix internally.
+     *
+     * @param mat input matrix or matrix expression
+     * @return int rank of the matrix
      */
     template<typename Derived>
     int rank(const Eigen::MatrixBase<Derived> &mat)
     {
-        return Eigen::FullPivLU<Derived>(mat).rank();
+        using PlainType = typename Derived::PlainObject;
+        return Eigen::FullPivLU<PlainType>(PlainType(mat)).rank();
     }
 
     /**
-     * @brief Pseudo-inverse of a matrix, using Moore-Penrose inverse
+     * @brief Moore-Penrose pseudo-inverse of a matrix based on SVD
      *
-     * @param mat Matrix
-     * @param eps T Small value to consider a singular value as zero
-     * @return MatX<Derived::ColsAtCompileTime, Derived::RowsAtCompileTime, T> Pseudo-inverse of mat
+     * For A = U S V^T the pseudo-inverse is A^+ = V S^+ U^T, where S^+ inverts the
+     * singular values above the tolerance t and zeroes the rest. The tolerance is
+     * t = eps * max(m, n) * s_max; for a zero matrix s_max == 0 so t = 0 and the
+     * pseudo-inverse is the zero matrix.
+     *
+     * @tparam T output scalar type
+     * @param mat input matrix
+     * @param eps relative tolerance factor, machine epsilon by default
+     * @return MatX<Derived::ColsAtCompileTime, Derived::RowsAtCompileTime, T> pseudo-inverse
      */
     template<typename T = double, typename Derived>
     auto pinv(const Eigen::MatrixBase<Derived> &mat, T eps = std::numeric_limits<T>::epsilon())
@@ -330,31 +376,29 @@ namespace robospace {
         using PinvType = Eigen::Matrix<T, cols, rows>;
 
         Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic> A = mat.template cast<T>();
+        if(A.size() == 0) {
+            return PinvType();
+        }
 
         Eigen::JacobiSVD<Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic>> svd(A, Eigen::ComputeThinU |
                                                                                           Eigen::ComputeThinV);
 
-        auto singular_val = svd.singularValues();
-        auto U = svd.matrixU();
-        auto V = svd.matrixV();
+        const auto singular_val = svd.singularValues();
+        const auto U = svd.matrixU();
+        const auto V = svd.matrixV();
 
-        // determine the tolerance to consider a singular value as zero, tol = eps * max(m, n) * max(S)
-        T tol = eps * std::max(A.rows(), A.cols()) * singular_val.array().abs().maxCoeff();
+        // tolerance: tol = eps * max(m, n) * s_max
+        const T tol = eps * static_cast<T>(std::max(A.rows(), A.cols())) *
+                      singular_val.cwiseAbs().maxCoeff();
 
-        // construct the inverse of singular values S^+
+        // build the inverted singular value matrix S^+
         Eigen::Matrix<T, Eigen::Dynamic, 1> inv_singular(singular_val.size());
-        for(int i = 0; i < singular_val.size(); ++i) {
-            if(singular_val(i) > tol) {
-                inv_singular(i) = T(1) / singular_val(i);
-            } else {
-                inv_singular(i) = T(0);
-            }
+        for(Eigen::Index i = 0; i < singular_val.size(); ++i) {
+            inv_singular(i) = (singular_val(i) > tol) ? T(1) / singular_val(i) : T(0);
         }
 
-        // calculate pseudo-inverse: V * S^+ * U^T
-        auto pinvA = V * inv_singular.asDiagonal() * U.transpose();
-
-        return PinvType(pinvA);
+        // A^+ = V * S^+ * U^T
+        return PinvType(V * inv_singular.asDiagonal() * U.transpose());
     }
 } // namespace robospace
 

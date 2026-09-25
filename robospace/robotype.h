@@ -19,6 +19,19 @@ namespace robospace {
         RAD
     };
 
+    /**
+     * @brief Kinematic topology of a robot model
+     *
+     * RoboChain models an open (serial) chain and reports `SERIAL`. Closed / parallel
+     * mechanisms form a separate model family (a dedicated class with branches and a
+     * loop-closure solver); the tag exists so that generic user code can distinguish
+     * the two families without relying on class names.
+     */
+    enum class ChainTopology {
+        SERIAL, // open chain: one path from base to end effector
+        CLOSED, // closed / parallel chain: reserved, not implemented yet
+    };
+
     const int DYNAMIC = -1; // dynamic dimension
 
     template<typename FP = double>
