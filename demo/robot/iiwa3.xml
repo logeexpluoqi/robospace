@@ -1,0 +1,53 @@
+<!--
+  robospace 机器人描述文件（MuJoCo MJCF）
+
+  robot id    : iiwa3
+  机型        : KUKA LBR iiwa 7 R800, first three joints (real sub-chain)
+  示例程序    : demo_iiwa7
+  关节 / 任务 : 3 个关节，3 维任务
+  运动        : 关节空间演示：q1 回转 + q2/q3 摆动；因位置秩为 2，末端点被约束在半径 400mm 的球面上，不存在任意 3 维笛卡尔目标位姿
+
+  运动学约定  : 改进 DH (Craig)   T(i-1,i) = Rx(alpha) * Dx(a) * Rz(theta) * Dz(d)
+                长度单位 mm（即 MuJoCo 的模型单位），角度单位为弧度
+  参数来源    : modified DH (sub-chain of the published iiwa table)；same iiwa 7 R800 table as iiwa7; used here as a 3R position arm
+  外部核验    : position rank(J) = 2 and the tool point stays on a sphere of radius d3 = 400 mm
+
+  本文件由库的模型（robospace 的 RoboLink / RoboChain）生成，库是唯一真值，请勿手工修改：
+      重新生成 : uv run demo/run_demo.py --write-robots
+      漂移校验 : uv run demo/run_demo.py --check-robots
+      一致性   : 渲染时 MuJoCo 正运动学会与库的 fk() 逐点比对（判据 1e-6）
+
+  几何        : 连杆用 MuJoCo 原生图元（capsule / sphere / cylinder / box）表达，不含网格
+                资产，因此单文件只有几 KB、加载与渲染的内存开销可以忽略。
+  关节        : j1 .. jn；末端工具坐标系 T(0,n) 为 body "ee" 上的 site "ee"。
+-->
+<mujoco model="robospace_iiwa3">
+  <compiler angle="radian" autolimits="true"/>
+  <asset>
+    <material name="link" rgba="0.90 0.42 0.16 1"/>
+    <material name="base" rgba="0.35 0.37 0.42 1"/>
+    <material name="rail" rgba="0.55 0.58 0.62 1"/>
+    <material name="carriage" rgba="0.80 0.82 0.86 1"/>
+  </asset>
+  <worldbody>
+    <body name="base" pos="0 0 0" quat="1 0 0 0">
+      <geom name="base_plate" type="cylinder" fromto="0 0 0 0 0 40" size="48" material="base" contype="0" conaffinity="0"/>
+      <body name="L1" pos="0 0 0" quat="1 0 0 0">
+        <joint name="j1" type="hinge" axis="0 0 1" range="-2.96705972839 2.96705972839" limited="true"/>
+        <geom name="limb1" type="capsule" fromto="0 0 0 0 0 340" size="20" material="link" contype="0" conaffinity="0"/>
+        <body name="L2" pos="0 0 340" quat="0.7071067812 -0.7071067812 0 0">
+          <joint name="j2" type="hinge" axis="0 0 1" range="-2.09439510239 2.09439510239" limited="true"/>
+          <geom name="hub2" type="sphere" pos="0 0 0" size="23" material="link" contype="0" conaffinity="0"/>
+          <body name="L3" pos="0 0 0" quat="0.7071067812 0.7071067812 0 0">
+            <joint name="j3" type="hinge" axis="0 0 1" range="-2.96705972839 2.96705972839" limited="true"/>
+            <geom name="limb3" type="capsule" fromto="0 0 0 0 0 400" size="20" material="link" contype="0" conaffinity="0"/>
+            <body name="ee" pos="0 0 400" quat="1 0 0 0">
+              <!-- TCP (robospace T(0, n)): ee -->
+              <site name="ee" pos="0 0 0" size="1"/>
+            </body>
+          </body>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+</mujoco>

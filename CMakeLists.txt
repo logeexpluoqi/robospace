@@ -24,16 +24,25 @@ option(ROBOSPACE_BUILD_DEMO "Build the standalone demo programs in demo/" ON)
 
 find_package(Python3 COMPONENTS Interpreter QUIET)
 
-# Standalone demonstration programs. Each robot type gets its own self-contained
-# file with a main(), so they are listed explicitly instead of being globbed
-# (globbing would collect several main() functions into a single target).
-# demo/mujoco/ holds the optional Python visualisation and is not compiled here.
+# Standalone demonstration programs. Each ROBOT gets its own self-contained file with a main(), so
+# they are listed explicitly instead of being globbed (globbing would collect several main()
+# functions into a single target). Every model is a real, published robot:
+#   demo_ur5        Universal Robots UR5                (6R,  pose task)
+#   demo_iiwa7      KUKA LBR iiwa 7 R800                (7R,  pose task) + its first 3 joints
+#   demo_puma560    Unimation PUMA 560                  (6R,  standard DH -> MDH)
+#   demo_scara      AdeptOne SCARA                      (RRPR, position task)
+#   demo_cartesian  three-axis cartesian robot          (3 prismatic, position task)
+# The models themselves live in demo/demo_models.h (single source of truth, shared with mj_export),
+# and the shared presentation / motion running code lives in demo/demo_runner.h.
+# demo/robot/ holds one MuJoCo MJCF description per robot type and demo/mujoco/ the Python
+# renderer that consumes it, plus demo/run_demo.py (the cross-platform entry point) and
+# demo/pyproject.toml (the uv managed Python environment); none of them are compiled here.
 set(DEMO_PROGRAMS
-    demo_arm6
-    demo_arm3
-    demo_prismatic
-    demo_arm7
-    demo_stdh
+    demo_ur5
+    demo_iiwa7
+    demo_puma560
+    demo_scara
+    demo_cartesian
 )
 
 add_subdirectory(robospace)

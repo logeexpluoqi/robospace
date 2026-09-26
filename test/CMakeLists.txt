@@ -55,6 +55,7 @@ set(ROBOSPACE_TEST_SOURCES
     robot_arm3_test.cpp
     robot_prismatic_test.cpp
     robot_arm7_test.cpp
+    real_robot_test.cpp
     sweep_test.cpp
     contract_test.cpp
     precision_test.cpp
@@ -71,6 +72,11 @@ target_link_libraries(robospace_tests PRIVATE
 )
 
 target_compile_options(robospace_tests PRIVATE -Wall -Wextra)
+
+# real_robot_test.cpp includes demo/demo_models.h so that the tests verify the SAME parameter tables
+# and the same point-to-point motion the demo programs and the MuJoCo exporter use (single source of
+# truth: a typo in a real robot's DH table cannot pass the tests while the demos still use it).
+target_include_directories(robospace_tests PRIVATE ${CMAKE_SOURCE_DIR}/demo)
 
 if(ROBOSPACE_ENABLE_COVERAGE)
     target_compile_options(robospace_tests PRIVATE --coverage -O0 -g)

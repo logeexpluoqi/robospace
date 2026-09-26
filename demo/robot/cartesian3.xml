@@ -1,0 +1,59 @@
+<!--
+  robospace 机器人描述文件（MuJoCo MJCF）
+
+  robot id    : cartesian3
+  机型        : Three-axis cartesian robot (3 prismatic axes)
+  示例程序    : demo_cartesian
+  关节 / 任务 : 3 个关节，3 维任务
+  运动        : 直角坐标机器人全行程巡游（TCP 行程约 2.4 m）：X 700 mm、Y 490 mm、Z 110 mm 的矩形 + 对角线路径，全部落在厂商公布的行程内
+
+  运动学约定  : 改进 DH (Craig)   T(i-1,i) = Rx(alpha) * Dx(a) * Rz(theta) * Dz(d)
+                长度单位 mm（即 MuJoCo 的模型单位），角度单位为弧度
+  参数来源    : standard DH structure with orthogonal axes (no published gantry DH exists)；Yamaha XY-X / MXYx three-axis gantry catalogue (X 1000 mm, Y 700 mm, Z 200 mm travel)
+  外部核验    : J is the constant permutation matrix [[0,0,1],[0,1,0],[1,0,0]], rank 3, J^T J = I
+
+  本文件由库的模型（robospace 的 RoboLink / RoboChain）生成，库是唯一真值，请勿手工修改：
+      重新生成 : uv run demo/run_demo.py --write-robots
+      漂移校验 : uv run demo/run_demo.py --check-robots
+      一致性   : 渲染时 MuJoCo 正运动学会与库的 fk() 逐点比对（判据 1e-6）
+
+  几何        : 连杆用 MuJoCo 原生图元（capsule / sphere / cylinder / box）表达，不含网格
+                资产，因此单文件只有几 KB、加载与渲染的内存开销可以忽略。
+  关节        : j1 .. jn；末端工具坐标系 T(0,n) 为 body "ee" 上的 site "ee"。
+-->
+<mujoco model="robospace_cartesian3">
+  <compiler angle="radian" autolimits="true"/>
+  <asset>
+    <material name="link" rgba="0.90 0.42 0.16 1"/>
+    <material name="base" rgba="0.35 0.37 0.42 1"/>
+    <material name="rail" rgba="0.55 0.58 0.62 1"/>
+    <material name="carriage" rgba="0.80 0.82 0.86 1"/>
+  </asset>
+  <worldbody>
+    <body name="base" pos="0 0 0" quat="1 0 0 0">
+      <geom name="rail1" type="cylinder" fromto="0 0 0 0 0 200" size="7" material="rail" contype="0" conaffinity="0"/>
+      <geom name="base_plate" type="cylinder" fromto="0 0 0 0 0 40" size="48" material="base" contype="0" conaffinity="0"/>
+      <body name="L1" pos="0 0 0" quat="1 0 0 0">
+        <joint name="j1" type="slide" axis="0 0 1" range="0 200" limited="true"/>
+        <geom name="hub1" type="sphere" pos="0 0 0" size="23" material="link" contype="0" conaffinity="0"/>
+        <geom name="carriage1" type="cylinder" fromto="0 0 -30 0 0 30" size="30" material="carriage" contype="0" conaffinity="0"/>
+        <geom name="rail2" type="cylinder" fromto="0 0 0 0 700 4.286263797e-14" size="7" material="rail" contype="0" conaffinity="0"/>
+        <body name="L2" pos="0 0 0" quat="0.5 -0.5 0.5 0.5">
+          <joint name="j2" type="slide" axis="0 0 1" range="0 700" limited="true"/>
+          <geom name="hub2" type="sphere" pos="0 0 0" size="23" material="link" contype="0" conaffinity="0"/>
+          <geom name="carriage2" type="cylinder" fromto="0 0 -30 0 0 30" size="30" material="carriage" contype="0" conaffinity="0"/>
+          <geom name="rail3" type="cylinder" fromto="0 0 0 0 -1000 6.123233996e-14" size="7" material="rail" contype="0" conaffinity="0"/>
+          <body name="L3" pos="0 0 0" quat="0.7071067812 0.7071067812 0 0">
+            <joint name="j3" type="slide" axis="0 0 1" range="0 1000" limited="true"/>
+            <geom name="hub3" type="sphere" pos="0 0 0" size="23" material="link" contype="0" conaffinity="0"/>
+            <geom name="carriage3" type="cylinder" fromto="0 0 -30 0 0 30" size="30" material="carriage" contype="0" conaffinity="0"/>
+            <body name="ee" pos="0 0 0" quat="1 0 0 0">
+              <!-- TCP (robospace T(0, n)): ee -->
+              <site name="ee" pos="0 0 0" size="1"/>
+            </body>
+          </body>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+</mujoco>

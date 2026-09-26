@@ -222,7 +222,7 @@ std::vector<rbs::RoboLink<double>> arm6Links()
     };
 }
 
-// 3R position arm and RRP (SCARA-like) arm, tables of demo/demo_arm3.cpp
+// models from demo/demo_models.h (real robots); these two are illustrative teaching tables
 std::vector<rbs::RoboLink<double>> arm3rLinks()
 {
     return {
@@ -1591,7 +1591,7 @@ const rbs::VecX<3, double> q_set = rrp.ik(target_xyz, 1e-9, 2000, /*setj=*/true)
 
 ```cpp
 // 在 3R 臂末尾追加一个 qlim = {0,0} 的锁死连杆，把工具点挪到别处（不增加自由度）
-// arm3rLinks(): 见 demo/demo_arm3.cpp 的 3R 臂连杆表
+// arm3rLinks(): 见 demo/demo_models.h 中 iiwa3 的真实子链（KUKA iiwa 7 R800 的前 3 关节）
 std::vector<rbs::RoboLink<double>> links = arm3rLinks();
 links.push_back({ "T", 0.0, /*a=*/100.0, 0.0, 0.0, 0.0, { 0.0, 0.0 }, rbs::JointType::REVOLUTE });
 
@@ -1602,7 +1602,7 @@ std::cout << chain.jacob(q4).col(3).transpose() << "\n";   // 实测: 恒为 0 �
 ```
 
 **要点**：锁死连杆**不能增加位置自由度**；若链条本身退化（`rank(J) < TASK_DIM`），追加锁死连杆也救不回来，
-要把**有效连杆的偏置方向**改对（把 `d` 偏置改成 `a` 偏置），详见 `demo/demo_arm3.cpp` 与 `doc/02`。
+要把**有效连杆的偏置方向**改对（把 `d` 偏置改成 `a` 偏置），详见 `demo/demo_iiwa7.cpp` 与 `doc/02`。
 
 ### 15.6 接入标准 DH 机型
 
@@ -1717,4 +1717,4 @@ try {
 | [doc/07-示例程序与Demo使用说明.md](07-示例程序与Demo使用说明.md) | 构建运行、五个 demo 逐段详解、MuJoCo 可视化、接入自有机器人的走查与自检清单 |
 | [doc/08-标准DH到改进DH的转换.md](08-标准DH到改进DH的转换.md) | 两套 DH 的坐标系差异与 $T_{sdh}=B\cdot T_{mdh}\cdot E$ 的完整推导与数值验证；本文 §7 给接口契约 |
 | [README.md](../README.md) | 项目总览、模块组成、安装配置、已知限制与后续规划 |
-| `demo/` | 可直接运行的教学示例：`demo_arm3`、`demo_arm6`、`demo_arm7`、`demo_prismatic`、`demo_stdh` |
+| `demo/` | 可直接运行的真实机型示例：`demo_ur5`、`demo_iiwa7`、`demo_puma560`、`demo_scara`、`demo_cartesian` |

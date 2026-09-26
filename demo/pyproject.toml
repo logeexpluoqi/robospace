@@ -1,0 +1,18 @@
+[project]
+name = "robospace-demo"
+version = "0.1.0"
+description = "robospace 演示与可视化：把库里真实机型的模型与点到点运动在 MuJoCo 中渲染出来"
+requires-python = ">=3.9"
+dependencies = [
+    "mujoco>=3.1",
+    "numpy>=1.23",
+    "pillow>=9.0",
+]
+
+# 这不是一个要被安装的 Python 包，只是一个用来固定 demo 依赖的解释器环境。
+# 使用方式（先安装 uv: https://docs.astral.sh/uv/）：
+#     uv sync          # 首次/依赖变化时，创建 demo/.venv 并安装 mujoco/numpy/pillow
+#     uv run python run_demo.py --no-gui
+# uv 会按 requires-python 自动下载合适的 CPython，因此不需要系统预装 pip。
+[tool.uv]
+package = false

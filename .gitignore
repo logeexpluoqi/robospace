@@ -54,6 +54,8 @@ Thumbs.db
 # ---- Python（test/gcov_report.py 的字节码缓存）----
 __pycache__/
 *.py[cod]
+# demo 的 Python 环境由 uv 管理（demo/pyproject.toml），虚拟环境不入库
+.venv/
 
 # ---- 本地临时文件 ----
 *.log

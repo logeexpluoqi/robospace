@@ -1,0 +1,60 @@
+<!--
+  robospace 机器人描述文件（MuJoCo MJCF）
+
+  robot id    : scara4
+  机型        : AdeptOne SCARA (R-R-P-R)
+  示例程序    : demo_scara
+  关节 / 任务 : 4 个关节，3 维任务
+  运动        : SCARA 大范围平面路径（约 3.4 m，七个机型里最长）：内收到 r = 475 mm -> 绕基座轴 +160° 与 -180° 双向回转（Z 轴同步升降）-> 下降 140 mm
+
+  运动学约定  : 改进 DH (Craig)   T(i-1,i) = Rx(alpha) * Dx(a) * Rz(theta) * Dz(d)
+                长度单位 mm（即 MuJoCo 的模型单位），角度单位为弧度
+  参数来源    : standard DH (converted with form_sdh)；Universitaet Hamburg TAMS "Introduction to Robotics" Assignment 2 (AdeptOne drawing)
+  外部核验    : zero position tool point 800 mm from the base axis = a1 + a2 = 425 + 375 mm
+
+  本文件由库的模型（robospace 的 RoboLink / RoboChain）生成，库是唯一真值，请勿手工修改：
+      重新生成 : uv run demo/run_demo.py --write-robots
+      漂移校验 : uv run demo/run_demo.py --check-robots
+      一致性   : 渲染时 MuJoCo 正运动学会与库的 fk() 逐点比对（判据 1e-6）
+
+  几何        : 连杆用 MuJoCo 原生图元（capsule / sphere / cylinder / box）表达，不含网格
+                资产，因此单文件只有几 KB、加载与渲染的内存开销可以忽略。
+  关节        : j1 .. jn；末端工具坐标系 T(0,n) 为 body "ee" 上的 site "ee"。
+-->
+<mujoco model="robospace_scara4">
+  <compiler angle="radian" autolimits="true"/>
+  <asset>
+    <material name="link" rgba="0.90 0.42 0.16 1"/>
+    <material name="base" rgba="0.35 0.37 0.42 1"/>
+    <material name="rail" rgba="0.55 0.58 0.62 1"/>
+    <material name="carriage" rgba="0.80 0.82 0.86 1"/>
+  </asset>
+  <worldbody>
+    <body name="base" pos="0 0 0" quat="1 0 0 0">
+      <geom name="base_plate" type="cylinder" fromto="0 0 0 0 0 87.7" size="105.24" material="base" contype="0" conaffinity="0"/>
+      <body name="L1" pos="0 0 0" quat="1 0 0 0">
+        <joint name="j1" type="hinge" axis="0 0 1" range="-2.30383461263 2.30383461263" limited="true"/>
+        <geom name="column1" type="capsule" fromto="0 0 0 0 0 877" size="43.85" material="link" contype="0" conaffinity="0"/>
+        <geom name="limb1" type="capsule" fromto="0 0 877 425 0 877" size="43.85" material="link" contype="0" conaffinity="0"/>
+        <body name="L2" pos="425 0 877" quat="6.123233996e-17 1 0 0">
+          <joint name="j2" type="hinge" axis="0 0 1" range="-2.61799387799 2.61799387799" limited="true"/>
+          <geom name="limb2" type="capsule" fromto="0 0 0 375 0 0" size="43.85" material="link" contype="0" conaffinity="0"/>
+          <geom name="rail3" type="cylinder" fromto="375 0 0 375 0 200" size="15.3475" material="rail" contype="0" conaffinity="0"/>
+          <body name="L3" pos="375 0 0" quat="1 0 0 0">
+            <joint name="j3" type="slide" axis="0 0 1" range="0 200" limited="true"/>
+            <geom name="hub3" type="sphere" pos="0 0 0" size="50.4275" material="link" contype="0" conaffinity="0"/>
+            <geom name="carriage3" type="cylinder" fromto="0 0 -65.775 0 0 65.775" size="65.775" material="carriage" contype="0" conaffinity="0"/>
+            <body name="L4" pos="0 0 0" quat="1 0 0 0">
+              <joint name="j4" type="hinge" axis="0 0 1" range="-6.28318530718 6.28318530718" limited="true"/>
+              <geom name="limb4" type="capsule" fromto="0 0 0 0 0 200" size="43.85" material="link" contype="0" conaffinity="0"/>
+              <body name="ee" pos="0 0 200" quat="1 0 0 0">
+                <!-- TCP (robospace T(0, n)): ee -->
+                <site name="ee" pos="0 0 0" size="1"/>
+              </body>
+            </body>
+          </body>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+</mujoco>

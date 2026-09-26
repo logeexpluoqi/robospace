@@ -7,22 +7,32 @@ The script is the Python half of the MuJoCo demo:
   1. it reads the JSON written by the C++ program `mj_export` (build/mj_export.json) which
      contains, for every robot, the modified DH table (`links`), a joint trajectory obtained
      from `ik()` (`trajectory`) and the matching `fk()` poses (`fk_pose`);
-  2. it turns the modified DH table into an MJCF scene - no robot is modelled twice, the MJCF
-     is generated from the library's own parameters. The modified DH link transform
+  2. it reads the ROBOT DESCRIPTION of that robot from demo/robot/<id>.xml - a MuJoCo MJCF
+     file, one file per robot type, committed to the repository. Those files are GENERATED
+     from the library's own DH tables (`--write-robots`) and their drift is checked
+     (`--check-robots`), so no robot is modelled twice: the MJCF is the library's model in
+     MuJoCo's file format. The modified DH link transform
          T(i-1, i) = Rx(alpha) * Dx(a) * Rz(theta) * Dz(d)
      is mapped to MuJoCo as
          body i placement (relative to the previous joint) = Rx(alpha_i) * Dx(a_i)
          + a hinge (revolute) / slide (prismatic) joint about the local z axis,
          + the trailing Dz(d_i) as the placement of the NEXT body
      so that the MuJoCo end frame equals robospace's T(0, n) exactly;
-  3. it cross-validates MuJoCo forward kinematics against the library's `fk_pose` for every
+  3. it splices that robot description into a render scene (sky, floor, lights, the green INITIAL
+     pose marker, the red end-of-path marker, the white path corners and the pale trace of the TCP
+     the library computed), and injects a highlighted yellow dot ON the tool frame - the TCP - so
+     the description file itself stays a plain, reusable robot model;
+  4. it cross-validates MuJoCo forward kinematics against the library's `fk_pose` for every
      sample and reports the maximum position / orientation error;
-  4. it renders the trajectory offscreen to <out-dir>/<robot>.gif (+ poster png), or plays it
-     in an interactive window with --gui.
+  5. it renders the trajectory offscreen to <out-dir>/<robot>.gif (+ poster png), or - with
+     --gui - plays it in an interactive window where the animation LOOPS until the window is
+     closed. demo/run_demo.py enables --gui automatically when a display is available (e.g.
+     WSLg under WSL), so the one-click entry point shows a live window instead of only files.
 
-Only `mujoco` + `numpy` + `pillow` are required. Offscreen rendering needs a working GL
-backend: on the CI/sandbox machine only `MUJOCO_GL=glfw` works, so that is the default here
-and can still be overridden from the environment.
+Only `mujoco` + `numpy` + `pillow` are required. Both the offscreen renderer and the
+interactive window need a working GL backend: `MUJOCO_GL=glfw` is the default because it is
+the only backend that works in the headless CI/sandbox machine AND under WSLg; it can still be
+overridden from the environment.
 """
 
 import os
@@ -33,6 +43,7 @@ os.environ.setdefault("MUJOCO_GL", "glfw")
 import argparse
 import json
 import math
+import re
 import shutil
 import subprocess
 import sys
@@ -56,9 +67,10 @@ def load_mujoco():
     except Exception as exc:  # pragma: no cover - dependency guidance
         sys.stderr.write(
             "错误: 无法导入 mujoco（%s）。\n"
-            "  请安装: pip install mujoco pillow numpy\n"
-            "  或在虚拟环境中安装后用环境变量 MUJOCO_PYTHON 指定解释器，例如:\n"
-            "    MUJOCO_PYTHON=/path/to/venv/bin/python bash demo/run_mujoco.sh\n" % exc
+            "  demo 的 Python 环境由 uv 管理（demo/pyproject.toml），请用入口脚本运行:\n"
+            "    uv run demo/run_demo.py\n"
+            "  或在当前解释器里安装: %s -m pip install mujoco numpy pillow\n"
+            % (exc, sys.executable)
         )
         sys.exit(2)
     mujoco = _mujoco
@@ -142,6 +154,7 @@ class Body:
         self.quat = None if quat is None else np.asarray(quat, dtype=float)
         self.joints = []  # list of attribute dicts
         self.geoms = []  # list of attribute dicts
+        self.sites = []  # list of attribute dicts
         self.children = []
 
     def to_xml(self, indent=4):
@@ -161,6 +174,12 @@ class Body:
         for g in self.geoms:
             attrs = " ".join(f'{k}="{v}"' for k, v in g.items())
             lines.append(f"{pad}  <geom {attrs}/>")
+        for s in self.sites:
+            note = s.get("_comment")
+            if note:
+                lines.append(f"{pad}  <!-- {note}: {s['name']} -->")
+            attrs = " ".join(f'{k}="{v}"' for k, v in s.items() if k != "_comment")
+            lines.append(f"{pad}  <site {attrs}/>")
         for c in self.children:
             lines.append(c.to_xml(indent + 2))
         lines.append(f"{pad}</body>")
@@ -215,10 +234,7 @@ def build_tree(robot):
     """Generate the MJCF body tree (base -> L1 -> ... -> Ln -> ee) from the MDH table."""
     links = robot["links"]
     n = len(links)
-    dims = [abs(l["a"]) for l in links] + [abs(l["d"]) for l in links]
-    size = max(dims) if max(dims) > 0 else 0.0
-    radius = 0.05 * size if size > 0 else 20.0
-    radius = max(radius, 8.0)
+    radius = link_radius(links)
 
     base = Body("base", np.zeros(3), np.array([1.0, 0.0, 0.0, 0.0]))
     bodies = [base]
@@ -274,18 +290,10 @@ def build_tree(robot):
             child_pos = link_placement(links, i + 1)[0]
         else:
             child_pos = end_body_offset(links)
-        length = float(np.linalg.norm(child_pos))
-        if length > 1e-6:
-            body.geoms.append({
-                "name": f"limb{i + 1}",
-                "type": "capsule",
-                "fromto": f"{fmt_vec(np.zeros(3))} {fmt_vec(child_pos)}",
-                "size": "%.6g" % radius,
-                "material": "link",
-                "contype": "0",
-                "conaffinity": "0",
-            })
-        else:
+        limb = np.asarray(child_pos, dtype=float)
+        vertical = np.array([0.0, 0.0, limb[2]])
+        horizontal = limb - vertical
+        if np.linalg.norm(limb) <= 1e-6:
             body.geoms.append({
                 "name": f"hub{i + 1}",
                 "type": "sphere",
@@ -295,12 +303,45 @@ def build_tree(robot):
                 "contype": "0",
                 "conaffinity": "0",
             })
+        elif np.linalg.norm(vertical) > 1e-6 and np.linalg.norm(horizontal) > 1e-6:
+            # the offset has a vertical AND a horizontal part (a SCARA column, for instance):
+            # draw it as a column plus an arm instead of one diagonal link
+            body.geoms.append({
+                "name": f"column{i + 1}",
+                "type": "capsule",
+                "fromto": f"{fmt_vec(np.zeros(3))} {fmt_vec(vertical)}",
+                "size": "%.6g" % radius,
+                "material": "link",
+                "contype": "0",
+                "conaffinity": "0",
+            })
+            body.geoms.append({
+                "name": f"limb{i + 1}",
+                "type": "capsule",
+                "fromto": f"{fmt_vec(vertical)} {fmt_vec(limb)}",
+                "size": "%.6g" % radius,
+                "material": "link",
+                "contype": "0",
+                "conaffinity": "0",
+            })
+        else:
+            body.geoms.append({
+                "name": f"limb{i + 1}",
+                "type": "capsule",
+                "fromto": f"{fmt_vec(np.zeros(3))} {fmt_vec(limb)}",
+                "size": "%.6g" % radius,
+                "material": "link",
+                "contype": "0",
+                "conaffinity": "0",
+            })
         if lk["type"] == "prismatic":
+            # a round slide bearing rather than a box: it is a real machine part of a linear axis and
+            # it keeps the picture free of unexplained cubes
             body.geoms.append({
                 "name": f"carriage{i + 1}",
-                "type": "box",
-                "pos": "0 0 0",
-                "size": "%.6g %.6g %.6g" % (radius * 1.6, radius * 1.6, radius * 1.6),
+                "type": "cylinder",
+                "fromto": "0 0 %.6g 0 0 %.6g" % (-radius * 1.5, radius * 1.5),
+                "size": "%.6g" % (radius * 1.5),
                 "material": "carriage",
                 "contype": "0",
                 "conaffinity": "0",
@@ -309,39 +350,15 @@ def build_tree(robot):
         parent.children.append(body)
         parent = body
 
-    # end frame: robospace's T(0, n); a site there is what the cross-validation compares
+    # end frame: robospace's T(0, n); the site there is what the cross-validation compares AND the
+    # TCP of the robot: the renderer draws its highlighted dot, and a standalone viewer shows it as
+    # a site, so the tool frame is declared exactly once, by the model itself.
     ee = Body("ee", end_body_offset(links), np.array([1.0, 0.0, 0.0, 0.0]))
     ee.joints = []
-    ee.geoms.append({
-        "name": "tool",
-        "type": "box",
-        "pos": f"0 0 {radius * 2.0:.6g}",
-        "size": "%.6g %.6g %.6g" % (radius, radius, radius * 2.0),
-        "material": "tool",
-        "contype": "0",
-        "conaffinity": "0",
-    })
+    ee.sites.append({"name": "ee", "pos": "0 0 0", "size": "1", "_comment": "TCP (robospace T(0, n))"})
     parent.children.append(ee)
-    return base, bodies, ee, radius
 
-
-def build_model_xml(robot, floor_z):
-    base, bodies, ee, radius = build_tree(robot)
-    name = robot["name"]
-
-    # optional floor + pedestal: floor_z is None during the first (measuring) pass
-    if floor_z is not None:
-        height = max(0.0, -floor_z)
-        if height > 1.0:
-            base.geoms.append({
-                "name": "pedestal",
-                "type": "cylinder",
-                "fromto": f"0 0 {floor_z:.6g} 0 0 0",
-                "size": "%.6g" % (radius * 3.0),
-                "material": "base",
-                "contype": "0",
-                "conaffinity": "0",
-            })
+    # the mounting flange is part of the robot itself (the pedestal/floor belong to the scene)
     base.geoms.append({
         "name": "base_plate",
         "type": "cylinder",
@@ -351,9 +368,124 @@ def build_model_xml(robot, floor_z):
         "contype": "0",
         "conaffinity": "0",
     })
+    return base
 
+
+# --------------------------------------------------------------------------- robot description
+
+#: the committed MuJoCo robot descriptions, one file per robot type: demo/robot/<id>.xml
+ROBOT_DIR = Path(__file__).resolve().parents[1] / "robot"
+
+#: materials a robot description defines for itself (the scene reuses them, so a link colour
+#: is defined exactly once, in the description file)
+ROBOT_MATERIALS = [
+    ("link", "0.90 0.42 0.16 1"),
+    ("base", "0.35 0.37 0.42 1"),
+    ("rail", "0.55 0.58 0.62 1"),
+    ("carriage", "0.80 0.82 0.86 1"),
+]
+
+
+def link_radius(links):
+    """Visual radius of the limb capsules, scaled to the robot's own dimensions."""
+    dims = [abs(l["a"]) for l in links] + [abs(l["d"]) for l in links]
+    size = max(dims) if dims else 0.0
+    return 20.0 if size <= 0.0 else max(0.05 * size, 8.0)
+
+
+def provenance_header(robot):
+    """The header comment of a robot description: provenance, units and how to regenerate it.
+
+    The numbers in the file are the library's own model, so the header points at the published
+    robot they were taken from and at the external check that was run on them.
+    """
+    m = robot.get("model", {}) or {}
+    lines = [
+        "robospace 机器人描述文件（MuJoCo MJCF）",
+        "",
+        "robot id    : " + robot["name"],
+        "机型        : " + str(m.get("which", "?")),
+        "示例程序    : " + str(robot.get("demo", "?")),
+        "关节 / 任务 : %d 个关节，%d 维任务" % (robot["joint_count"], robot["task_dim"]),
+        "运动        : " + str(robot.get("path", {}).get("description", "")),
+        "",
+        "运动学约定  : 改进 DH (Craig)   T(i-1,i) = Rx(alpha) * Dx(a) * Rz(theta) * Dz(d)",
+        "              长度单位 mm（即 MuJoCo 的模型单位），角度单位为弧度",
+        "参数来源    : " + str(m.get("convention", "")) + "；" + str(m.get("source", "")),
+        "外部核验    : " + str(m.get("cross_check", "")),
+        "",
+        "本文件由库的模型（robospace 的 RoboLink / RoboChain）生成，库是唯一真值，请勿手工修改：",
+        "    重新生成 : uv run demo/run_demo.py --write-robots",
+        "    漂移校验 : uv run demo/run_demo.py --check-robots",
+        "    一致性   : 渲染时 MuJoCo 正运动学会与库的 fk() 逐点比对（判据 1e-6）",
+        "",
+        "几何        : 连杆用 MuJoCo 原生图元（capsule / sphere / cylinder / box）表达，不含网格",
+        "              资产，因此单文件只有几 KB、加载与渲染的内存开销可以忽略。",
+        "关节        : j1 .. jn；末端工具坐标系 T(0,n) 为 body \"ee\" 上的 site \"ee\"。",
+    ]
+    return "<!--\n" + "\n".join(("  " + s).rstrip() for s in lines) + "\n-->"
+
+
+def build_robot_xml(robot):
+    """Serialise ONE robot as a standalone MuJoCo robot description (demo/robot/<id>.xml).
+
+    The link transform T(i-1, i) = Rx(alpha) * Dx(a) * Rz(theta) * Dz(d) becomes
+
+        body i placement relative to its parent = Dz(d of the previous link) * Rx(alpha_i) * Dx(a_i)
+        joint i about the body's local z axis (hinge for revolute, slide for prismatic)
+        the trailing Dz(d_i) is carried by the placement of the NEXT body (or of the end frame)
+
+    so the MuJoCo tool frame is exactly robospace's T(0, n).
+    """
+    base = build_tree(robot)
+    xml = [provenance_header(robot)]
+    xml.append('<mujoco model="robospace_%s">' % robot["name"])
+    xml.append('  <compiler angle="radian" autolimits="true"/>')
+    xml.append('  <asset>')
+    for mname, rgba in ROBOT_MATERIALS:
+        xml.append('    <material name="%s" rgba="%s"/>' % (mname, rgba))
+    xml.append('  </asset>')
+    xml.append('  <worldbody>')
+    xml.append(base.to_xml(indent=4))
+    xml.append('  </worldbody>')
+    xml.append('</mujoco>')
+    return "\n".join(xml) + "\n"
+
+
+def xml_inner(text, tag):
+    """Inner text of the single top level ``<tag>`` element of a robot description."""
+    m = re.search(r"<%s(?:\s[^>]*)?>" % tag, text)
+    end = text.rfind("</%s>" % tag)
+    if m is None or end < 0 or end < m.end():
+        raise ValueError("机器人描述文件里找不到成对的 <%s> ... </%s> 元素" % (tag, tag))
+    return text[m.end():end].strip("\n")
+
+
+def build_scene_xml(robot, robot_xml, floor_z, markers=True, scene_radius=0.0):
+    """Splice a robot description into a render scene: sky, floor, light, TCP dot, pose markers.
+
+    ``floor_z`` is None during the first (measuring) pass and ``markers`` is False then, so the
+    swept volume is measured on the ROBOT alone - if the markers were part of the measurement the
+    marker size (which is derived from the scene radius) would feed back into its own bounds.
+
+    ``scene_radius`` is the radius of the swept volume in mm; every marker is sized as a fraction of
+    it, so the TCP dot stays a visible dot whether the robot travels 100 mm or 3 m.
+    """
+    name = robot["name"]
+    links = robot.get("links", [])
+    radius = link_radius(links)
     span = 3000.0
-    xml = [f'<mujoco model="robospace_{name}">']
+
+    # marker sizes, relative to the SCENE (see the docstring). The TCP dot must also beat the link
+    # radius by a wide margin: the last limb capsule ends exactly at T(0, n), so a dot that is only
+    # slightly larger would be swallowed by the arm's own geometry.
+    scene_radius = max(scene_radius, 1.0)
+    tcp_radius = max(5.0, 0.035 * scene_radius, 2.4 * radius)
+    r_marker = max(8.0, 0.030 * scene_radius)
+    r_dot = max(3.0, 0.012 * scene_radius)
+    r_via = max(4.0, 0.020 * scene_radius)
+
+    xml = ['<mujoco model="robospace_scene_%s">' % name]
     xml.append('  <compiler angle="radian" autolimits="true"/>')
     xml.append('  <option gravity="0 0 -9.81" integrator="implicitfast"/>')
     xml.append('  <visual>')
@@ -369,30 +501,85 @@ def build_model_xml(robot, floor_z):
                'width="300" height="300"/>')
     xml.append('    <material name="groundplane" texture="groundplane" texuniform="true" '
                'texrepeat="3 3" reflectance="0.15"/>')
-    xml.append('    <material name="link" rgba="0.90 0.42 0.16 1"/>')
-    xml.append('    <material name="base" rgba="0.35 0.37 0.42 1"/>')
-    xml.append('    <material name="rail" rgba="0.55 0.58 0.62 1"/>')
-    xml.append('    <material name="carriage" rgba="0.85 0.80 0.25 1"/>')
-    xml.append('    <material name="tool" rgba="0.20 0.65 0.90 1"/>')
+    # markers: green = INITIAL pose, red = END of the path, yellow = the TCP dot (it rides on the
+    # pale trace the library computed), white = the corners of the path
+    xml.append('    <material name="pose_init" rgba="0.15 0.85 0.30 1"/>')
+    xml.append('    <material name="pose_target" rgba="0.95 0.20 0.20 1"/>')
+    xml.append('    <material name="tcp" rgba="1.00 0.95 0.15 1"/>')
+    xml.append('    <material name="path_dot" rgba="0.85 0.88 1.00 0.55"/>')
+    xml.append('    <material name="via_dot" rgba="1.00 1.00 1.00 0.85"/>')
+    # the link/base/tool colours are defined by the ROBOT description itself
+    xml.append(xml_inner(robot_xml, "asset"))
     xml.append('  </asset>')
     xml.append('  <worldbody>')
     xml.append('    <light pos="300 -500 900" dir="-0.3 0.5 -0.8" directional="true" '
                'diffuse="0.9 0.9 0.9"/>')
     if floor_z is not None:
-        xml.append(f'    <geom name="floor" type="plane" size="{span:.0f} {span:.0f} 1" '
-                   f'pos="0 0 {floor_z:.6g}" material="groundplane" contype="0" conaffinity="0"/>')
-    xml.append(base.to_xml(indent=4))
+        if -floor_z > 1.0:
+            xml.append('    <geom name="pedestal" type="cylinder" fromto="0 0 %.6g 0 0 0" '
+                       'size="%.6g" material="base" contype="0" conaffinity="0"/>'
+                       % (floor_z, radius * 3.0))
+        xml.append('    <geom name="floor" type="plane" size="%.0f %.0f 1" pos="0 0 %.6g" '
+                   'material="groundplane" contype="0" conaffinity="0"/>'
+                   % (span, span, floor_z))
+
+    # ---- THE ROBOT, verbatim from demo/robot/<id>.xml
+    world = xml_inner(robot_xml, "worldbody")
+
+    # ---- the TCP dot: a highlighted sphere ON the tool frame ----------------------------------
+    # The tool frame itself is the `ee` site of the robot description; the dot is injected here
+    # because its size has to follow the SCENE (a 3 m path would shrink a robot-sized dot to a
+    # couple of pixels), so the description file stays a plain robot model.
+    if markers:
+        tcp_tag = '<body name="ee"'
+        idx = world.find(tcp_tag)
+        if idx < 0:
+            raise ValueError("机器人描述文件里找不到末端 %s body，无法标注 TCP" % tcp_tag)
+        end = world.find(">", idx) + 1
+        world = (world[:end] +
+                 '\n      <geom name="tcp" type="sphere" pos="0 0 0" size="%.6g" material="tcp" '
+                 'contype="0" conaffinity="0"/>' % tcp_radius + world[end:])
+    xml.append(world)
+
+    if not markers:
+        xml.append('  </worldbody>')
+        xml.append('</mujoco>')
+        return "\n".join(xml) + "\n"
+
+    # ---- pose markers: WHERE the motion starts (green), WHERE it ends (red), the path (pale
+    # dots), the path corners (white) and the TCP dot drawn above ---------------------------------
+    p_init = robot.get("initial_pose")
+    p_tgt = robot.get("target_pose")
+    if p_init:
+        xml.append('    <geom name="pose_init" type="sphere" material="pose_init" contype="0" '
+                   'conaffinity="0" pos="%.6g %.6g %.6g" size="%.6g"/>'
+                   % (p_init[0], p_init[1], p_init[2], r_marker))
+    if p_tgt:
+        xml.append('    <geom name="pose_target" type="sphere" material="pose_target" contype="0" '
+                   'conaffinity="0" pos="%.6g %.6g %.6g" size="%.6g"/>'
+                   % (p_tgt[0], p_tgt[1], p_tgt[2], r_marker))
+
+    # the TCP trace the LIBRARY computed (fk_pose), drawn densely so the dot visibly rides on it
+    fk = robot.get("fk_pose") or []
+    if len(fk) > 2:
+        step = max(1, len(fk) // 72)
+        for k in range(0, len(fk), step):
+            f = fk[k]
+            xml.append('    <geom name="path_%d" type="sphere" material="path_dot" contype="0" '
+                       'conaffinity="0" pos="%.6g %.6g %.6g" size="%.6g"/>'
+                       % (k, f[0], f[1], f[2], r_dot))
+
+    # the path's CORNERS: one white dot per straight leg, so the shape of the motion reads even when
+    # the path has 70 legs (an arc is made of many tiny legs and gets no marker of its own)
+    for k, leg in enumerate((robot.get("path", {}) or {}).get("legs") or []):
+        if leg.get("kind") != "line":
+            continue
+        xml.append('    <geom name="via_%d" type="sphere" material="via_dot" contype="0" '
+                   'conaffinity="0" pos="%.6g %.6g %.6g" size="%.6g"/>'
+                   % (k, leg["x"], leg["y"], leg["z"], r_via))
     xml.append('  </worldbody>')
     xml.append('</mujoco>')
-    text = "\n".join(xml)
-    # the end frame of robospace's T(0, n) is the "ee" body; expose it as a site so the
-    # cross-validation can read its world pose
-    tag = '<body name="ee"'
-    idx = text.find(tag)
-    if idx >= 0:
-        end = text.find(">", idx) + 1
-        text = text[:end] + '\n      <site name="ee" pos="0 0 0" size="1"/>' + text[end:]
-    return text
+    return "\n".join(xml) + "\n"
 
 
 # --------------------------------------------------------------------------- joint helpers
@@ -557,22 +744,36 @@ def save_poster(frames, path):
 
 
 def play_gui(model, data, links, traj, fps, title):
-    """Interactive playback; the caller falls back to offscreen when this raises."""
+    """Interactive playback: the trajectory LOOPS until the user closes the window.
+
+    The window is synced at a fixed ~60 Hz while the animation itself advances at `fps`. The two
+    rates are deliberately decoupled: syncing once per animation frame would leave long gaps at a
+    low `fps`, and a window that is not synced often enough can be torn down by the compositor
+    (observed under WSLg, whose GL stack falls back to software rendering).
+
+    The caller falls back to offscreen rendering when this raises.
+    """
+    sync_period = 1.0 / 60.0
     with mujoco.viewer.launch_passive(model, data) as viewer:
         try:
             viewer.set_texts([(mujoco.mjtFontScale.mjFONTSCALE_150, title, "")])
         except Exception:
             pass
-        period = 1.0 / max(fps, 1)
-        for q in traj:
-            if not viewer.is_running():
-                break
-            t0 = time.time()
-            set_qpos(model, data, links, q)
+        print("    窗口已打开：轨迹循环播放；鼠标左键旋转 / 右键平移 / 滚轮缩放；"
+              "关闭窗口后继续下一个机型")
+        frame_period = 1.0 / max(fps, 1)
+        loop_len = frame_period * len(traj)
+        t_anim = 0.0
+        last = time.time()
+        while viewer.is_running():
+            now = time.time()
+            t_anim = (t_anim + (now - last)) % loop_len
+            last = now
+            set_qpos(model, data, links, traj[min(int(t_anim / frame_period), len(traj) - 1)])
             viewer.sync()
-            dt = period - (time.time() - t0)
-            if dt > 0:
-                time.sleep(dt)
+            rest = sync_period - (time.time() - now)
+            if rest > 0:
+                time.sleep(rest)
 
 
 # --------------------------------------------------------------------------- main
@@ -584,37 +785,78 @@ def parse_args(argv):
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=(
             "robot id 与 demo 的对照（JSON 的 demos 字段）：\n"
-            "  demo_arm6      -> arm6\n"
-            "  demo_arm3      -> arm3_3r arm3_rrp arm3_tool\n"
-            "  demo_prismatic -> gantry3 gantry6\n"
-            "  demo_arm7      -> arm7\n"
-            "  demo_stdh      -> puma560 puma560_tool\n"
+            "  demo_ur5       -> ur5                 Universal Robots UR5（6R）\n"
+            "  demo_iiwa7     -> iiwa7 iiwa3         KUKA LBR iiwa 7 R800（7R）+ 其前 3 关节子链\n"
+            "  demo_puma560   -> puma560 puma560_tool Unimation PUMA 560（标准 DH 转换）\n"
+            "  demo_scara     -> scara4              AdeptOne SCARA（RRPR）\n"
+            "  demo_cartesian -> cartesian3          三轴直角坐标机器人\n"
         ),
     )
     ap.add_argument("--model-json", default="build/mj_export.json", help="mj_export 生成的 JSON")
     ap.add_argument("--out-dir", default="build/mujoco", help="产物目录（默认 build/mujoco）")
+    ap.add_argument("--robot-dir", default=str(ROBOT_DIR),
+                    help="机器人描述文件目录（默认 demo/robot，每个机型一个 <id>.xml）")
+    ap.add_argument("--write-robots", action="store_true",
+                    help="根据库的模型重新生成 demo/robot/<id>.xml 后退出（不需要 MuJoCo）")
+    ap.add_argument("--check-robots", action="store_true",
+                    help="校验 demo/robot/<id>.xml 与库的模型是否一致（漂移检查）后退出")
     ap.add_argument("--robot", action="append", default=None,
                     help="只渲染指定机器人 id，可重复；默认全部")
     ap.add_argument("--demo", default=None,
-                    help="只渲染某个 demo 覆盖的机型，接受 demo_arm3 或 arm3 两种写法")
+                    help="只渲染某个 demo 覆盖的机型，接受 demo_ur5 或 ur5 两种写法")
     ap.add_argument("--list", action="store_true", help="列出所有机型及其所属 demo 后退出")
     ap.add_argument("--frames", type=int, default=None, help="动画帧数（默认约 5s）")
     ap.add_argument("--fps", type=int, default=None, help="动画帧率（默认 20，动画约 4~6s）")
-    ap.add_argument("--gui", action="store_true", help="打开交互窗口播放（无显示环境会失败）")
+    ap.add_argument("--gui", action="store_true",
+                    help="打开交互窗口循环播放（demo/run_demo.py 在检测到显示时会自动启用）")
     ap.add_argument("--width", type=int, default=640, help="渲染宽度（默认 640）")
     ap.add_argument("--height", type=int, default=480, help="渲染高度（默认 480）")
     return ap.parse_args(argv)
 
 
-def list_robots(robots, demos, json_path):
+def write_robots(robots, robot_dir):
+    """(Re)generate demo/robot/<id>.xml from the library model; returns the file count."""
+    robot_dir = Path(robot_dir)
+    robot_dir.mkdir(parents=True, exist_ok=True)
+    for r in robots:
+        path = robot_dir / (r["name"] + ".xml")
+        text = build_robot_xml(r)
+        if path.is_file():
+            state = "不变" if path.read_text(encoding="utf-8") == text else "更新"
+        else:
+            state = "新建"
+        path.write_text(text, encoding="utf-8")
+        print("  %s %s" % (state, path))
+    return len(robots)
+
+
+def check_robots(robots, robot_dir):
+    """Verify the committed robot descriptions still match the library model (drift check)."""
+    robot_dir = Path(robot_dir)
+    bad = []
+    for r in robots:
+        path = robot_dir / (r["name"] + ".xml")
+        if not path.is_file():
+            print("  缺失   %s" % path)
+            bad.append(r["name"])
+            continue
+        ok = path.read_text(encoding="utf-8") == build_robot_xml(r)
+        print("  %s %s" % ("一致  " if ok else "不一致", path))
+        if not ok:
+            bad.append(r["name"])
+    return bad
+
+
+def list_robots(robots, demos, json_path, robot_dir):
     """Print the robot / demo catalogue on stdout and return 0 (does not need MuJoCo)."""
     print("================ robospace MuJoCo demo：机型 / demo 清单 ================")
     print(f"模型 JSON: {json_path}")
+    print(f"描述目录 : {robot_dir}（每个机型一个 <id>.xml，MuJoCo MJCF）")
     print(f"机型 " + str(len(robots)) + " 个，demo " + str(len(demos)) + " 个\n")
-    print(f"{'robot id':<14}{'demo':<16}{'运动方式':<10}{'任务维数':>8}{'关节数':>8}  路径")
+    print(f"{'robot id':<14}{'demo':<16}{'运动方式':<10}{'任务维数':>8}{'关节数':>8}  描述文件")
     for r in robots:
-        motion = "关节空间" if r.get("motion") == "joint_space" else "笛卡尔IK"
-        desc = r.get("path", {}).get("description", "")
+        motion = "关节空间" if r.get("motion") == "joint_space" else "点到点IK"
+        desc = Path(robot_dir) / (r["name"] + ".xml")
         print(f"{r['name']:<14}{r.get('demo', '?'):<16}{motion:<10}"
               f"{r['task_dim']:>8}{r['joint_count']:>8}  {desc}")
     print("\ndemo -> 机型 对照（--demo 同时接受 demo_xxx 与 xxx 两种写法）:")
@@ -641,13 +883,35 @@ def main(argv=None):
     all_robots = doc.get("robots", [])
     demos = doc.get("demos", {})
 
-    # --list needs only the JSON, so it runs before MuJoCo is imported
+    # --list / --write-robots / --check-robots need only the JSON, so they run before MuJoCo
+    # is imported and do not need a GL backend
     if args.list:
-        return list_robots(all_robots, demos, json_path)
+        return list_robots(all_robots, demos, json_path, args.robot_dir)
 
     if args.robot and args.demo:
         sys.stderr.write("错误: --robot 与 --demo 不能同时使用（--demo 已代表一组机型）\n")
         return 2
+
+    if args.write_robots:
+        print("================ 生成机器人描述文件（demo/robot/<id>.xml，MuJoCo MJCF）================")
+        print(f"来源（库的模型）: {json_path}")
+        print(f"输出目录        : {args.robot_dir}\n")
+        n = write_robots(all_robots, args.robot_dir)
+        print(f"\n共 {n} 个机型；每个机型一个独立的描述文件。")
+        print("提示: 这些文件是库的模型在 MuJoCo 格式下的投影，提交前请用 --check-robots 复核。")
+        return 0
+
+    if args.check_robots:
+        print("================ 校验机器人描述文件与库的模型是否一致 ================")
+        print(f"来源（库的模型）: {json_path}")
+        print(f"描述目录        : {args.robot_dir}\n")
+        bad = check_robots(all_robots, args.robot_dir)
+        if bad:
+            print("\n不一致的机型: %s" % ", ".join(bad))
+            print("  说明: demo/robot/<id>.xml 已经落后于库的模型，请运行 --write-robots 重新生成。")
+            return 1
+        print("\n全部 %d 个机型与库的模型一致（无漂移）。" % len(all_robots))
+        return 0
 
     robots = all_robots
     if args.robot:
@@ -664,7 +928,7 @@ def main(argv=None):
             sys.stderr.write(
                 f"错误: 没有属于 demo '{demo_name}' 的机型。\n"
                 f"  JSON 中的 demo: {', '.join(sorted(demos)) if demos else '（无）'}\n"
-                "  提示: --demo 接受 demo_arm3 或 arm3 两种写法\n")
+                "  提示: --demo 接受 demo_ur5 或 ur5 两种写法\n")
             return 2
     if not robots:
         sys.stderr.write("错误: 没有可渲染的机器人\n")
@@ -682,6 +946,7 @@ def main(argv=None):
              else (f"demo {args.demo}" if args.demo else "指定机型"))
     print("================ MuJoCo 渲染 robospace 模型/轨迹 ================")
     print(f"模型 JSON   : {json_path}")
+    print(f"机器人描述  : {args.robot_dir}/<id>.xml（MuJoCo MJCF，每个机型一个文件）")
     print(f"输出目录    : {out_dir}")
     print(f"渲染范围    : {scope}（{len(robots)} 个机型）")
     print(f"渲染后端    : MUJOCO_GL={os.environ.get('MUJOCO_GL')}")
@@ -698,25 +963,60 @@ def main(argv=None):
         name = robot["name"]
         links = robot["links"]
         traj = np.asarray(robot["trajectory"], dtype=float)
-        motion = robot.get("motion", "ik")
-        motion_cn = "关节空间演示（无 IK 目标）" if motion == "joint_space" else "笛卡尔路径 + IK"
+        motion = robot.get("motion", "point_to_point")
+        motion_cn = "关节空间演示（无笛卡尔目标）" if motion == "joint_space" else "工具路径跟踪 + IK"
+        path_info = robot.get("path", {}) or {}
         print(f"[{name}] demo={robot.get('demo', '?')}，{motion_cn}，"
-              f"关节数 {len(links)}，任务维数 {robot['task_dim']}，采样点 {traj.shape[0]}")
-        print(f"    路径: {robot.get('path', {}).get('description', '')}")
+              f"关节数 {len(links)}，任务维数 {robot['task_dim']}，路点 {traj.shape[0]}")
+        print(f"    机型: {robot.get('model', {}).get('which', '?')}")
+        print(f"    路径: {path_info.get('description', '')}")
+        p_init, p_tgt = robot.get("initial_pose"), robot.get("target_pose")
+        if path_info.get("length_mm"):
+            print("    TCP 路径: %.0f mm（%d 段，包围盒对角 %.0f mm）"
+                  % (path_info["length_mm"], len(path_info.get("legs") or []),
+                     path_info.get("bounding_box_mm", 0.0)))
+        if p_init and p_tgt:
+            d = math.dist(p_init[:3], p_tgt[:3])
+            print(f"    初始位姿 -> 路径终点: 直线距离 {d:.1f} mm")
+        elif p_init:
+            print("    初始位姿: 已标注（绿球）；本机型无笛卡尔路径，因此没有红球")
+        print("    标记: 绿球 = 初始位姿，红球 = 路径终点，黄点 = TCP（库的 fk 给出），"
+              "白点 = 路径拐点，淡色小球 = TCP 轨迹")
 
-        # ---- pass 1: build the MJCF from the MDH table and measure the swept volume
+        # ---- the robot description comes from demo/robot/<id>.xml (one file per robot type)
+        robot_file = Path(args.robot_dir) / f"{name}.xml"
+        if not robot_file.is_file():
+            sys.stderr.write(
+                f"错误: 找不到机器人描述文件 {robot_file}\n"
+                f"  请先生成: uv run demo/run_demo.py --write-robots\n")
+            failures.append(name)
+            continue
+        robot_xml = robot_file.read_text(encoding="utf-8")
+
+        # the description must be a VALID standalone MuJoCo model in its own right (it is spliced
+        # into the scene below, but it is also meant to be loadable on its own)
         try:
-            model_probe = mujoco.MjModel.from_xml_string(build_model_xml(robot, floor_z=None))
+            mujoco.MjModel.from_xml_string(robot_xml)
         except Exception as exc:
-            sys.stderr.write(f"错误: 机器人 {name} 的 MJCF 生成/编译失败: {exc}\n")
+            sys.stderr.write(f"错误: 机器人描述文件 {robot_file} 自身无法被 MuJoCo 加载: {exc}\n")
+            failures.append(name)
+            continue
+
+        # ---- pass 1: compile the description inside a scene and measure the swept volume
+        try:
+            model_probe = mujoco.MjModel.from_xml_string(
+                build_scene_xml(robot, robot_xml, floor_z=None, markers=False))
+        except Exception as exc:
+            sys.stderr.write(f"错误: 机器人 {name} 的描述文件编译失败（{robot_file}）: {exc}\n")
             failures.append(name)
             continue
         data_probe = mujoco.MjData(model_probe)
         center, radius, min_z = camera_bounds(model_probe, data_probe, links, traj)
 
-        # ---- pass 2: rebuild with a floor placed below everything that moves
+        # ---- pass 2: rebuild with the floor below everything that moves, and the markers sized
+        # from the measured swept volume (so the TCP dot stays visible on a 3 m path)
         floor_z = min_z - 0.08 * radius - 5.0
-        xml = build_model_xml(robot, floor_z=floor_z)
+        xml = build_scene_xml(robot, robot_xml, floor_z=floor_z, markers=True, scene_radius=radius)
         try:
             model = mujoco.MjModel.from_xml_string(xml)
         except Exception as exc:
@@ -758,7 +1058,8 @@ def main(argv=None):
             except Exception as exc:
                 print(f"    交互模式不可用（{exc}），回退到离屏渲染")
             else:
-                report.append((name, motion, pos_err, ang_err, None, None, None))
+                report.append((name, motion, pos_err, ang_err, None, None, None,
+                               path_info.get("length_mm")))
                 continue
 
         cam = make_camera(center, radius)
@@ -789,19 +1090,24 @@ def main(argv=None):
         print(f"    Poster: {poster_path}")
         if mp4_path is not None:
             print(f"    MP4   : {mp4_path}")
-        report.append((name, motion, pos_err, ang_err, gif_path, len(imgs), gif_size))
+        report.append((name, motion, pos_err, ang_err, gif_path, len(imgs), gif_size,
+                       path_info.get("length_mm")))
 
     # ---- summary
     print("\n================ 汇总 ================")
-    print(f"{'机器人':<15}{'运动方式':<10}{'位置误差(mm)':>15}{'姿态误差(deg)':>15}   产物")
-    for name, motion, pe, ae, path, nfr, size in report:
+    print(f"{'机器人':<15}{'TCP 路径(mm)':>13}{'位置误差(mm)':>15}{'姿态误差(deg)':>15}   产物")
+    for name, motion, pe, ae, path, nfr, size, length in report:
         art = "—（仅交互播放）" if path is None else f"{path.name} ({nfr} 帧, {size / 1024:.0f} KB)"
-        motion_cn = "关节空间" if motion == "joint_space" else "笛卡尔IK"
-        print(f"{name:<15}{motion_cn:<10}{pe:>15.3e}{ae:>15.3e}   {art}")
-    for name in failures:
-        print(f"{name:<15}{'失败':>25}")
+        if length is None:  # a joint-space demo has no Cartesian path to measure
+            print(f"{name:<15}{'关节空间':>13}{pe:>15.3e}{ae:>15.3e}   {art}")
+        else:
+            print(f"{name:<15}{length:>13.0f}{pe:>15.3e}{ae:>15.3e}   {art}")
 
-    print(f"\n总体结论: {len(report)}/{len(robots)} 个机型渲染成功且交叉验证通过"
+    for name in failures:
+        print(f"{name:<15}{'失败':>13}")
+
+    print(f"\n总体结论: {len(report)}/{len(robots)} 个机型渲染成功，且 MuJoCo 正运动学与库 fk() "
+          f"逐点交叉验证通过"
           f"（最差位置误差 {worst_pos:.3e} mm，最差姿态误差 {worst_ang:.3e} deg；"
           f"判据 位置 < 1e-6 mm 且 姿态 < 1e-6 deg）")
     if failures:

@@ -2,7 +2,7 @@
 
 本文给出「标准 DH（Denavit-Hartenberg 原版）参数表 → 本库使用的改进 DH（Craig）参数表」的**精确**转换关系，
 包括完整推导、参数映射、基座/末端补偿，以及数值验证数据。对应的接口为 `robospace/robolink.hpp` 中的
-`StandardDhLink` / `form_sdh()`，例程为 `demo/demo_stdh.cpp`，单元测试为
+`StandardDhLink` / `form_sdh()`，例程为 `demo/demo_puma560.cpp`（PUMA 560）与 `demo/demo_ur5.cpp`（UR5），单元测试为
 `test/robolink_stdh_test.cpp`。
 
 结论先行（细节见第 3、4 节）：
@@ -330,7 +330,7 @@ rbs::CPt<double> pose = chain.fk(q);                           // 改进 DH 模�
 
 ### 6.3 例程
 
-`demo/demo_stdh.cpp`（构建目标 `demo_stdh`）依次演示：
+`demo/demo_puma560.cpp`（构建目标 `demo_puma560`）依次演示：
 
 1. 打印 PUMA560 的标准 DH 参数表 → 转换后的改进 DH 参数表 + 补偿；
 2. 同一关节量下两套建模的 $T_{sdh}$、$T_{mdh}$ 与残差（实测 $7.1\times10^{-15}$）；
@@ -385,4 +385,4 @@ $(\alpha,a)$ **向后**平移一位（改进 DH 第 $i$ 行取标准 DH 第 $i-1
 **Q5：转换结果可以用来做 IK/雅可比吗？**
 可以。`form_sdh()` 返回的就是标准 `RoboLink` 列表，直接喂给 `RoboChain` 即可。
 注意此时 `chain.tr(q)` 给出的是**改进 DH 的末端坐标系**，要得到标准 DH 的末端位姿需要再右乘 `tool_bias`
-（`demo_stdh.cpp` 第 4 节即按此做 IK 往返）。
+（`demo_puma560.cpp` 第 4 节即按此做点到点 IK）。

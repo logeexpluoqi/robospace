@@ -50,19 +50,25 @@ robospace/
 │   └── gcov_report.py       覆盖率汇总脚本（gcovr 的轻量替代）
 ├── doc/                     数学原理与算法文档与示例说明（中文，详见 §7）
 ├── demo/                    独立示例程序与 MuJoCo 可视化（不属于库本体，可整体删除）
-│   ├── demo_arm6.cpp        6R 机械臂示例（可执行目标 demo_arm6）
-│   ├── demo_arm3.cpp        3 自由度位置任务示例（demo_arm3）
-│   ├── demo_prismatic.cpp   含移动关节机型示例（demo_prismatic）
-│   ├── demo_arm7.cpp        7 自由度冗余臂示例（demo_arm7）
-│   ├── demo_stdh.cpp        标准 DH → 改进 DH 转换示例（demo_stdh）
-│   ├── mj_export.cpp        导出 MDH 表 + IK 轨迹 + FK 位姿为 JSON（可选目标 mj_export）
-│   ├── run_mujoco.sh        一键生成 MuJoCo 动画与海报图
-│   └── mujoco/              Python 可视化（由 mj_export.json 自动生成 MJCF，细节见其中 README.md）
+│   ├── demo_models.h        **真实机型单一来源**：7 个机型的 DH 表、参数来源与外部核验、初始位姿与工具路径
+│   ├── demo_runner.h        示例共用的打印与「初始位姿 -> 工具路径 -> 运动过程」运行器
+│   ├── demo_ur5.cpp         Universal Robots UR5（6R，位姿任务）-> 目标 demo_ur5
+│   ├── demo_iiwa7.cpp       KUKA LBR iiwa 7 R800（7R 冗余）+ 其前 3 关节子链（demo_iiwa7）
+│   ├── demo_puma560.cpp     Unimation PUMA 560（标准 DH 转换）+ 工具连杆（demo_puma560）
+│   ├── demo_scara.cpp       AdeptOne SCARA（R-R-P-R，位置任务）（demo_scara）
+│   ├── demo_cartesian.cpp   三轴直角坐标机器人（3 移动关节）（demo_cartesian）
+│   ├── mj_export.cpp        导出 MDH 表 + 工具路径 + 运动轨迹为 JSON（可选目标 mj_export）
+│   ├── run_demo.py          一键入口（跨平台 Python）：构建 → 导出 → 渲染，有显示则开交互窗口
+│   ├── pyproject.toml       demo 的 Python 环境（由 uv 管理：mujoco / numpy / pillow）
+│   ├── robot/               机器人描述文件：每个机型一个 MuJoCo MJCF（<id>.xml）
+│   └── mujoco/              Python 渲染器（把描述文件拼进场景并渲染，细节见其中 README.md）
 └── 3rd/                     第三方依赖（Eigen、nlohmann/json，均为 header-only）
 ```
 
 > `demo/` 与库本体完全解耦：`robospace/`、`test/`、`doc/` 不引用其中任何文件，
 > 删除或通过 `-DROBOSPACE_BUILD_DEMO=OFF` 关闭均不影响库的使用与测试。
+> 唯一例外是 `test/real_robot_test.cpp`，它 **刻意** 包含 `demo/demo_models.h`：这样测试验证的
+> 就是 demo 与可视化实际使用的那份真实机型参数表（单一事实来源，避免「测试和 demo 用了两份表」）。
 
 ## 2. 模块组成
 
@@ -81,12 +87,36 @@ robospace/
 
 | 模块 | 职责 | 关键接口 |
 | --- | --- | --- |
-| `demo/demo_*.cpp` | 独立示例程序 | `demo_arm6` / `demo_arm3` / `demo_prismatic` / `demo_arm7` / `demo_stdh`，各自自包含 `main()` |
-| `demo/mj_export.cpp` | 导出可视化数据 | 目标 `mj_export`：导出各机型 MDH 表 + IK 轨迹 + FK 位姿为 `build/mj_export.json`（源文件不存在时不构建） |
-| `demo/mujoco/` | MuJoCo 可视化 | Python 脚本由上述 JSON 自动生成 MJCF 并渲染 GIF/PNG，细节见 `demo/mujoco/README.md` |
-| `demo/run_mujoco.sh` | 一键运行 | 构建 → 导出 JSON → 渲染，支持 `--gui` / `--robot NAME` / `--help` |
+| `demo/demo_models.h` | **真实机型单一来源** | 7 个机型的 DH 表 + 参数来源 + 外部核验 + 初始位姿 + 工具路径（直线段 / 圆弧回转段）+ 路点生成 |
+| `demo/demo_runner.h` | 示例共用呈现 | 参数表/位姿打印、`run_point_to_point`（逐路点 ik() 并追踪残差） |
+| `demo/demo_*.cpp` | 独立示例程序 | `demo_ur5` / `demo_iiwa7` / `demo_puma560` / `demo_scara` / `demo_cartesian`，各自自包含 `main()` |
+| `demo/mj_export.cpp` | 导出可视化数据 | 目标 `mj_export`：导出各机型 MDH 表 + 工具路径 + 运动轨迹为 `build/mj_export.json` |
+| `demo/robot/<id>.xml` | **机器人描述文件** | 每个机型一个 MuJoCo MJCF（运动学 + 图元几何 + 关节限位 + `ee` 末端 site），单独存放，可直接被 MuJoCo 加载 |
+| `demo/run_demo.py` | 一键运行（跨平台） | 构建 → 导出 JSON → 检查描述文件 → 渲染，支持 `--demo NAME` / `--robot NAME` / `--list` / `--gui` / `--no-gui` / `--jobs N` |
+| `demo/pyproject.toml` | Python 环境 | uv 管理：`uv sync` 装 `mujoco` / `numpy` / `pillow`，无需系统 pip |
+| `demo/mujoco/` | MuJoCo 渲染 | 把 `demo/robot/<id>.xml` 拼进场景并渲染 GIF/PNG（动画中绿球 = 初始位姿、红球 = 路径终点、黄点 = TCP） |
 
-### 2.1 数据流与状态管理
+### 2.1 真实机型一览（demo 与可视化使用的 7 个模型）
+
+| robot id | demo | 真实机型 | DH 约定 | 任务 | 外部核验 |
+| --- | --- | --- | --- | --- | --- |
+| `ur5` | `demo_ur5` | Universal Robots UR5 | 标准 DH → `form_sdh` | 6 维位姿 | 零位 \|p\| = 839.4 mm vs 官方 850 mm 臂展（1.3%）；与官方 ROS 2 描述 URDF **逐行一致** |
+| `iiwa7` | `demo_iiwa7` | KUKA LBR iiwa 7 R800 | 改进 DH（原表） | 6 维位姿（冗余） | 零位法兰 (0,0,**1266**) mm = KUKA 公布尺寸 A，偏差 0；与 `iiwa_stack` URDF 的限位/偏移一致 |
+| `iiwa3` | `demo_iiwa7` | 同上机型的前 3 关节（真实子链） | 改进 DH | 3 维位置（**秩 2**） | 末端锁在半径 `d3` = 400 mm 球面上 |
+| `puma560` | `demo_puma560` | Unimation PUMA 560 | 标准 DH → `form_sdh` | 6 维位姿 | 零位腕心 (452.1, −150.05, 431.8) mm；与 RTB `mdl_puma560.m` 的 DH 与 `qlim` 逐项一致 |
+| `puma560_tool` | `demo_puma560` | PUMA 560 + 工具行 + 锁死连杆 | 标准 DH（非平凡工具行） | 6 维位姿 | `T(0,7) = T(0,6)·E` 误差 0 |
+| `scara4` | `demo_scara` | AdeptOne SCARA（R-R-P-R） | 标准 DH → `form_sdh` | 3 维位置 | 零位水平半径 800 mm = `a1+a2` = 425+375 |
+| `cartesian3` | `demo_cartesian` | 三轴直角坐标机器人 | 正交构型（厂商无 DH 表） | 3 维位置 | J 为**常数**正交置换阵，`JᵀJ = I` |
+
+> 参数来源与逐条核验记录在 `demo/demo_models.h` 的注释里，`test/real_robot_test.cpp` 会把这些
+> 外部核验（1266 mm、800 mm、秩、零列等）固化成断言。UR5 与 iiwa 7 R800 的运动学还与公开开源
+> 描述（`Universal_Robots_ROS2_Description`、`IFL-CAMP/iiwa_stack`）逐项核对过，PUMA 560 与 RTB
+> 的 `mdl_puma560.m` 逐项一致；**注意 MuJoCo Menagerie 里只有 UR5e 与 iiwa 14，不是同型号**。
+> 两处**未确认**的外部信息已在代码注释中明确标注为建模选择而非厂商数据：AdeptOne 的关节限位
+> （原厂手册未能提取）与直角坐标构型的轴顺序。详见
+> [demo/mujoco/README.md](demo/mujoco/README.md) 的「开源模型调研」。
+
+### 2.2 数据流与状态管理
 
 ```
         ┌──────────────┐   DH 恒定量（只读）      ┌────────────────────┐
@@ -312,22 +342,66 @@ rbs::RoboChain<6, 2, double, AngleUnit::RAD> robot_rad("rad", links_rad);
 `demo/` 下除文本示例外还提供了一套 MuJoCo 可视化：`mj_export` 用库导出的 **MDH 连杆表**、
 库 `ik()` 求出的**关节轨迹**与库 `fk()` 算出的**位姿**生成 JSON，Python 脚本据此**自动生成
 MJCF** 并渲染成动画——MJCF 完全来自库的模型（单一事实来源），且用 MuJoCo 自己的正运动学与
-库的 `fk()` **逐点交叉验证**（实测 9 个机型的位置偏差 ≤ 7e-13 mm、姿态偏差 ≤ 4e-9 deg）。
+库的 `fk()` **逐点交叉验证**（实测 7 个机型的位置偏差 ≤ 1.1e-12 mm、姿态偏差 ≤ 4.0e-9 deg）。
 它不属于库本体，C++ 构建本身不依赖 MuJoCo。
 
-可视化覆盖五个示例演示到的**全部 9 个机型**（`arm6`、`arm3_3r`、`arm3_rrp`、`arm3_tool`、
-`gantry3`、`gantry6`、`arm7`、`puma560`、`puma560_tool`），且每个示例程序运行结束时都会提示
-它自己的可视化命令。
+模型与运动定义在 **`demo/demo_models.h`**：7 个机型全部是真实公开机型（UR5、KUKA iiwa 7 R800、
+PUMA 560、AdeptOne SCARA、三轴直角坐标，以及 iiwa 前 3 关节这条真实子链），示例程序、导出器与
+测试**共用同一份参数表**，因此画面、文本输出与测试断言不可能互相矛盾。
+
+每个示例演示的都是一条**工具路径**（`demo_models.h` 里的 `PathBuilder`）：从 **初始位姿** `fk(q_init)`
+出发，依次走若干**直线段**与**圆弧回转段**（绕基座轴回转，可边转边升降），每段按长度离散成若干路点，
+**逐点用 `ik()` 求解**并打印残差。路径是**大范围**的：TCP 行程 1.6 ~ 3.4 m（见下表），而库的
+`ik()` / `fk()` 逐点跟住它 —— 这既演示了工作空间覆盖，也演示了限位余量与奇异性。
+
+渲染出的动画里 **绿球 = 初始位姿、红球 = 路径终点、黄点 = TCP、白点 = 路径拐点、淡色小球 = TCP 轨迹**。
+TCP 就是库的 `T(0, n)`（描述文件里的 `ee` site）：渲染器在工具坐标系原点画一个**高亮黄色小圆点**，
+半径按场景尺度取值（不会因为路径变成 3 m 就缩成一个像素），因此可以直视它是否贴着轨迹走。
+
+| 机型 | 路径段数 | 路点 | TCP 行程 | 最紧关节用量 | 最大位置残差 |
+| --- | ---: | ---: | ---: | --- | ---: |
+| `ur5` | 29（含 26 段圆弧） | 237 | **3370 mm** | 49 %（J1） | 8.2e-13 mm |
+| `iiwa7` | 31 | 247 | 2754 mm | 90 %（J4） | 1.3e-12 mm |
+| `puma560` | 33 | 253 | 1631 mm | 88 %（J1） | 1.1e-12 mm |
+| `scara4` | 70 | 407 | **3441 mm** | 83 %（J3） | 3.6e-13 mm |
+| `cartesian3` | 5 | 187 | 2363 mm | 80 %（J1） | 6.7e-13 mm |
+
+> 「最紧关节用量」= `max |q_j - 中心| / 半行程`，100 % 表示正好顶在限位上。这些数字不是估计值：
+> `mj_export` 每导出一个机型就打一行，`test/real_robot_test.cpp` 把它们固化成断言（路径必须够长、
+> 必须全部收敛、且限位用量不得超过 95 %）。路径设计中被卡住的实例也留在了注释里 —— 例如 PUMA 560
+> 的回转不能超过 ~160°（否则工具会跑出 J1 的可达方位带），直角坐标同一弧上工具的偏航要跟着方位角
+> 一起转，否则腕关节会先顶到限位。
+
+每个机型的 MuJoCo 描述单独放在 **`demo/robot/<id>.xml`**（7 个机型 7 个文件，MuJoCo 原生 MJCF
+格式，只用 capsule / sphere / cylinder 等图元，无网格资产，单文件几 KB；TCP 由 `ee` site 标记，
+移动关节的滑块画成圆柱形轴承而不是方块）。
+
+入口是跨平台的 Python 脚本 **`demo/run_demo.py`**，Python 环境由 **uv** 管理（`demo/pyproject.toml`，
+`uv sync` 会装好 `mujoco` / `numpy` / `pillow`，不依赖系统 pip）：
 
 ```bash
-cmake --build build                         # 构建（含 mj_export；默认行为）
-bash demo/run_mujoco.sh                     # 一键导出 + 渲染全部机型
-bash demo/run_mujoco.sh --demo demo_arm3    # 先跑该示例，再渲染它覆盖的机型
-bash demo/run_mujoco.sh --list              # 列出机型与所属 demo 对照
-ls build/mujoco/                            # 产物：<robot>.gif 与 <robot>_poster.png
+uv sync                          # 首次：创建 demo/.venv 并安装依赖（uv 自动准备 Python）
+cmake --build build              # 构建（含 mj_export 与 5 个示例；默认行为）
+uv run demo/run_demo.py          # 一键：构建 → 导出 → 渲染；有显示则开交互窗口，否则离屏
+uv run demo/run_demo.py --no-gui # 强制离屏，生成 build/mujoco/ 下全部 GIF/海报
+uv run demo/run_demo.py --demo ur5   # 先跑该示例（打印初始位姿、工具路径与运动过程），再渲染它覆盖的机型
+uv run demo/run_demo.py --list   # 列出机型、所属 demo 与各自的描述文件
+ls build/mujoco/                 # 离屏产物：<robot>.gif 与 <robot>_poster.png
 ```
 
-（`--gui` 打开交互窗口、`--robot NAME` 只渲染单个机型、`--help` 查看全部参数。）
+系统 Python 也能直接跑：`python3 demo/run_demo.py` —— 缺少依赖时它会自动改用 uv 环境执行。
+
+**在有显示的环境（含 WSL 的 WSLg）里，脚本默认打开 MuJoCo 交互窗口**并循环播放轨迹，关闭窗口后
+继续下一个机型；`--no-gui` 强制只生成文件。检测依据在 Linux 上是 `DISPLAY` / `WAYLAND_DISPLAY`
+非空（macOS / Windows 无需环境变量），并要求标准输出为终端（非终端调用一律离屏渲染，避免无人值守
+时被窗口阻塞）。
+
+（`--gui` 强制开窗、`--no-gui` 强制离屏、`--robot NAME` 只渲染单个机型、`--jobs N` 控制构建并行度、
+`--help` 查看全部参数。）
+
+> **内存**：`demo/run_demo.py` 默认用 `-j4` 构建而不是全部核心。Eigen 的重模板实例化会让单个编译
+> 进程的峰值内存达到 1GB 量级，16GB 机器上 20 核全并行会把内存打满；渲染则按机型串行进行。
+> 本机实测：全量构建 + 首轮渲染峰值常驻内存 1.79 GB，纯渲染（`--no-build`）553 MB。
 
 详见 [doc/07 §3](doc/07-示例程序与Demo使用说明.md) 与 [demo/mujoco/README.md](demo/mujoco/README.md)。
 
