@@ -87,7 +87,7 @@ int main()
 
     /* ------------------------------------------------ 4. exception branch */
     demo::rule("4] 异常分支：远超工作空间的不可达目标");
-    const rbs::CPt<double> far = { 3000.0, 3000.0, 3000.0, 0.0, 0.0, 0.0 };
+    const rbs::PoseVec<double> far = { 3000.0, 3000.0, 3000.0, 0.0, 0.0, 0.0 };
     demo::print_pose("  目标 pose       :", far);
     try {
         (void)ur5.ik(far, q_init, 1e-6, 2000, "ZYX");

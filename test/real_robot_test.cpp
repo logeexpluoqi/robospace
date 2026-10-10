@@ -70,7 +70,7 @@ namespace {
                 out.worst_limit = u;
                 out.worst_limit_joint = j;
             }
-            const rbs::CPt<double> pf = chain.fk(q, false, "ZYX");
+            const rbs::PoseVec<double> pf = chain.fk(q, false, "ZYX");
             out.worst_pos_mm = std::max(out.worst_pos_mm, (pf.template head<3>() - pt.template head<3>()).norm());
             if constexpr(ChainT::task_dim == 6) {
                 const rbs::MatX<3, 3, double> Rt =
@@ -133,7 +133,7 @@ TEST(RealRobotUr5, StandardDhConversionNeedsNoToolCompensation)
 TEST(RealRobotUr5, ZeroPoseReachIsConsistentWithThePublished850mm)
 {
     rbs::RoboChain<6, 6, double, AngleUnit::DEG> chain("ur5", demo::ur5_links());
-    const rbs::CPt<double> p0 = chain.fk(rbs::VecX<6, double>::Zero(), false, "ZYX");
+    const rbs::PoseVec<double> p0 = chain.fk(rbs::VecX<6, double>::Zero(), false, "ZYX");
     // UR publishes an 850 mm reach; the zero configuration must be within a few percent of it
     EXPECT_NEAR(p0.head<3>().norm(), 850.0, 20.0);
     EXPECT_NEAR(p0(0), -817.25, 1e-6);  // (a2 + a3) projected
@@ -155,7 +155,7 @@ TEST(RealRobotUr5, PointToPointTransferConvergesAtEveryWaypoint)
 TEST(RealRobotIiwa7, ZeroPoseFlangeSitsAtThePublished1266mm)
 {
     rbs::RoboChain<6, 7, double, AngleUnit::DEG> chain("iiwa7", demo::iiwa7_links());
-    const rbs::CPt<double> p0 = chain.fk(rbs::VecX<7, double>::Zero(), false, "ZYX");
+    const rbs::PoseVec<double> p0 = chain.fk(rbs::VecX<7, double>::Zero(), false, "ZYX");
     // KUKA publishes "Mass A" = 1266 mm for the LBR iiwa 7 R800. This is the external check that
     // pins d = {340, 0, 400, 0, 400, 0, 126} mm: 340 + 400 + 400 + 126 = 1266.
     EXPECT_NEAR(p0(2), 1266.0, 1e-9);
@@ -245,7 +245,7 @@ TEST(RealRobotIiwaSubChain, PositionJacobianHasRankTwo)
 TEST(RealRobotPuma560, ZeroPoseWristCentreMatchesThePublishedTable)
 {
     rbs::RoboChain<6, 6, double, AngleUnit::DEG> chain("puma560", demo::puma560_links());
-    const rbs::CPt<double> p0 = chain.fk(rbs::VecX<6, double>::Zero(), false, "ZYX");
+    const rbs::PoseVec<double> p0 = chain.fk(rbs::VecX<6, double>::Zero(), false, "ZYX");
     // a2 = 431.8, a3 = 20.3 and d3 = 150.05 / d4 = 431.8 give this exact zero configuration
     EXPECT_NEAR(p0(0), 452.1, 1e-6);
     EXPECT_NEAR(p0(1), -150.05, 1e-6);
@@ -325,7 +325,7 @@ TEST(RealRobotScara, ZeroPositionReachIsA1PlusA2Equals800mm)
 
     // documented zero position: d3 = 100 mm, q4 = 90 deg
     const rbs::VecX<4, double> q_zero(0.0, 0.0, 100.0, 90.0);
-    const rbs::CPt<double> p = chain.fk(q_zero, false, "ZYX");
+    const rbs::PoseVec<double> p = chain.fk(q_zero, false, "ZYX");
     EXPECT_NEAR(std::hypot(p(0), p(1)), 800.0, 1e-9);
     EXPECT_NEAR(p(2), 577.0, 1e-9); // d1 - d3 - d4 = 877 - 100 - 200 (alpha_1 = 180 flips the frame)
 }

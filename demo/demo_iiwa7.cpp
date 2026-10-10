@@ -46,7 +46,7 @@ int main()
     std::cout << "  注：d7 = 126 mm 是到法兰的偏置；正是它使零位法兰高度 340+400+400+126 = 1266 mm\n"
               << "      与 KUKA 公布的尺寸 A = 1266 mm 精确相符。\n";
 
-    const rbs::CPt<double> home = iiwa.fk(rbs::VecX<7, double>::Zero(), false, "ZYX");
+    const rbs::PoseVec<double> home = iiwa.fk(rbs::VecX<7, double>::Zero(), false, "ZYX");
     std::cout << "\n  零位自检（所有关节角为 0）：\n";
     demo::print_pose("    末端法兰位姿  :", home);
     std::cout << "    与 KUKA 公布的尺寸 A = 1266 mm 偏差 = " << std::scientific << std::setprecision(3)
@@ -107,7 +107,7 @@ int main()
         const double r = (iiwa3.fk(q, false, "ZYX").head<3>() - centre).norm();
         worst_sphere = std::max(worst_sphere, std::abs(r - r_min));
         if(k % 10 == 0 || k == samples - 1) {
-            const rbs::CPt<double> p = iiwa3.fk(q, false, "ZYX");
+            const rbs::PoseVec<double> p = iiwa3.fk(q, false, "ZYX");
             std::cout << "    路点 " << std::setw(3) << k << "/" << (samples - 1) << "  s=" << std::fixed
                       << std::setprecision(2) << s << "  q =";
             for(int i = 0; i < 3; ++i) {

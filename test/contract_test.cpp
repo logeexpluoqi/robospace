@@ -92,7 +92,7 @@ TEST(ContractUninitialised, EveryEntryPointThrowsLogicError)
     ASSERT_FALSE(chain.initialized());
 
     const Vec7 q = Vec7::Zero();
-    const rbs::CPt<double> pt = rbs::CPt<double>::Zero();
+    const rbs::PoseVec<double> pt = rbs::PoseVec<double>::Zero();
 
     expectThrows<std::logic_error>([&] { (void)chain.tr(q); }, "not initialized", "tr(q)");
     expectThrows<std::logic_error>([&] { (void)chain.fk(q); }, "not initialized", "fk(q)");
@@ -190,7 +190,7 @@ TEST(ContractJointLimits, OutOfRangeValueIsRejectedWithTheJointIndex)
     expectThrows<std::invalid_argument>([&] { (void)chain.jacob(q); }, "q(3)", "jacob");
     expectThrows<std::invalid_argument>([&] { chain.joints(q); }, "q(3)", "joints(q)");
     expectThrows<std::invalid_argument>([&] { (void)chain.pinvjacob(q); }, "q(3)", "pinvjacob");
-    expectThrows<std::invalid_argument>([&] { (void)chain.ik(rbs::CPt<double>::Zero(), q); }, "q(3)", "ik initial guess");
+    expectThrows<std::invalid_argument>([&] { (void)chain.ik(rbs::PoseVec<double>::Zero(), q); }, "q(3)", "ik initial guess");
 
     // the boundary itself is legal for every entry point that validates
     Vec7 edge = Vec7::Zero();
@@ -342,7 +342,7 @@ TEST(ContractTransform, TrDoesNotValidateJointLimitsWhileFkJacobAndIkDo)
     expectThrows<std::invalid_argument>([&] { (void)chain.fk(wild); }, "out of range", "fk validates");
     expectThrows<std::invalid_argument>([&] { (void)chain.jacob(wild); }, "out of range", "jacob validates");
     expectThrows<std::invalid_argument>([&] { chain.joints(wild); }, "out of range", "joints validates");
-    expectThrows<std::invalid_argument>([&] { (void)chain.ik(rbs::CPt<double>::Zero(), wild); },
+    expectThrows<std::invalid_argument>([&] { (void)chain.ik(rbs::PoseVec<double>::Zero(), wild); },
                                         "out of range", "ik validates the initial guess");
 }
 

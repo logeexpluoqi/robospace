@@ -324,11 +324,12 @@ namespace robospace {
      *                              (an invalid qlim makes the RoboLink constructor throw as well)
      */
     template<typename FP = double, AngleUnit UNIT = AngleUnit::DEG>
-    std::vector<RoboLink<FP, UNIT>> form_sdh(const std::vector<StandardDhLink<FP>> &sdh,
-                                                        const std::vector<JointType> &types,
-                                                        const std::vector<VecX<2, FP>> &qlim,
-                                                        MatX<4, 4, FP> *base_bias = nullptr,
-                                                        MatX<4, 4, FP> *tool_bias = nullptr)
+    auto form_sdh(const std::vector<StandardDhLink<FP>> &sdh,
+                  const std::vector<JointType> &types,
+                  const std::vector<VecX<2, FP>> &qlim,
+                  MatX<4, 4, FP> *base_bias = nullptr,
+                  MatX<4, 4, FP> *tool_bias = nullptr)
+            -> std::vector<RoboLink<FP, UNIT>>
     {
         if(sdh.empty()) {
             throw std::invalid_argument("standard DH table must not be empty");

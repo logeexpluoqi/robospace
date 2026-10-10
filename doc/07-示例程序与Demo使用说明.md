@@ -1181,7 +1181,7 @@ int main()
 
     // ---------- ③ 正运动学 ----------
     const rbs::VecX<7, double> q = { 15.0, -25.0, 40.0, -10.0, 60.0, 35.0, -5.0 };
-    const rbs::CPt<double> pose = robot.fk(q, /*settr=*/true);        // 顺带缓存 T(0,7)
+    const rbs::PoseVec<double> pose = robot.fk(q, /*settr=*/true);        // 顺带缓存 T(0,7)
     std::cout << "pose = " << pose.transpose() << "\n";
     std::cout << "T(0,7):\n" << robot.tr() << "\n";
 
@@ -1216,7 +1216,7 @@ int main()
     }
 
     // ---------- ⑦ 不可达目标：必须捕获 ----------
-    rbs::CPt<double> far = pose;
+    rbs::PoseVec<double> far = pose;
     far.head<3>() += rbs::VecX<3, double>::Constant(5000.0);
     try {
         robot.ik(far, rbs::VecX<7, double>::Zero(), 1e-8, 500);
@@ -1303,7 +1303,7 @@ flowchart TD
 | 7 | IK 往返 | `target = fk(q_true)`，从零初值求逆 | 位置误差 $<10^{-7}$ mm |
 | 8 | IK 限位 | 把 `qlim` 缩小后求解 | 解落在限位内，或抛 `runtime_error` |
 | 9 | 不可达目标 | 给一个远在工作空间外的目标 | 抛 `runtime_error`（含残差） |
-| 10 | 拓扑 | `decltype(chain)::topology == rbs::ChainTopology::SERIAL` | 本库只支持串联开链 |
+| 10 | 拓扑 | `decltype(chain)::topology == rbs::ChainTopo::SERIAL` | 本库只支持串联开链 |
 | 11 | 工具点 | 若 TCP 不在末轴上，追加锁死工具连杆并重测秩 | 秩不变（链路退化）或达到真实可动秩 |
 | 12 | 线程安全 | 确认没有多线程共享同一实例的有副作用调用 | 各线程各持实例 |
 
@@ -1474,7 +1474,7 @@ cmake --build build --target cov-report      # 生成 build/coverage.txt
 - **解决**：先落到具名对象再取子块：
 
   ```cpp
-  const rbs::CPt<double> pose = chain.fk(q);
+  const rbs::PoseVec<double> pose = chain.fk(q);
   const rbs::VecX<3, double> p = pose.head<3>();
   ```
 
@@ -1551,7 +1551,7 @@ cmake --build build --target cov-report      # 生成 build/coverage.txt
 | 接口 | 返回 | 说明 |
 | --- | --- | --- |
 | `tr(q, j_start = 0, j_end = LINK_NUM)` | `MatX<4,4,FP>` | 齐次变换，支持子链；**不校验限位** |
-| `fk(q, settr = false, order = "ZYX")` | `CPt<FP>` | 完整 6 维位姿；`settr` 决定是否缓存 |
+| `fk(q, settr = false, order = "ZYX")` | `PoseVec<FP>` | 完整 6 维位姿；`settr` 决定是否缓存 |
 | `jacob(q, settr = false)` | `MatX<TASK_DIM, LINK_NUM, FP>` | 几何雅可比（世界系）；转动关节列每弧度 |
 | `pinvjacob(q, eps = machine eps, settr = false)` | `MatX<LINK_NUM, TASK_DIM, FP>` | 截断 SVD 伪逆 |
 | `ik(pt, q0, tol = 1e-6, max_iter = 1000, order = "ZYX")` | `VecX<LINK_NUM, FP>` | 阻尼最小二乘 + 回溯线搜索；失败抛 `runtime_error` |
@@ -1587,8 +1587,8 @@ cmake --build build --target cov-report      # 生成 build/coverage.txt
 | --- | --- |
 | `AngleUnit { DEG, RAD }` | 角度单位 |
 | `JointType { REVOLUTE, PRISMATIC }` | 关节类型 |
-| `ChainTopology { SERIAL, CLOSED }` | 拓扑标签（`CLOSED` 预留） |
-| `CPt<FP>` / `JPt<N,FP>` / `VecX<N,FP>` / `MatX<R,C,FP>` | 类型别名 |
+| `ChainTopo { SERIAL, CLOSED }` | 拓扑标签（`CLOSED` 预留） |
+| `PoseVec<FP>` / `JointVec<N,FP>` / `VecX<N,FP>` / `MatX<R,C,FP>` | 类型别名 |
 | `DYNAMIC` | 动态维数（$-1$） |
 
 ---
@@ -1626,14 +1626,14 @@ cmake --build build --target cov-report      # 生成 build/coverage.txt
 ## 9. 已知限制
 
 1. **仅串联开链**：闭链、并联机构、浮动基座、关节弹性均未实现。API 上以
-   `ChainTopology { SERIAL, CLOSED }` 预留区分，`CLOSED` 尚未实现；
+   `ChainTopo { SERIAL, CLOSED }` 预留区分，`CLOSED` 尚未实现；
    `robochain.hpp` 末尾注释给出了 `RoboClosedChain` 的规划接口。
 2. **任务空间只有 3 或 6 维**：任意任务子空间（如平面位姿 $[x, y, \phi]$、纯姿态任务）为后续规划项。
 3. **逆运动学为局部数值解法**：无随机重启、无零空间次级代价优化；
    冗余机器人返回最小范数解，零空间内的解取决于初值。
 4. **无动力学**：`robodynamic.hpp` 目前是**占位**文件，仅有规划中的 API 说明
    （RNEA / CRBA / 正动力学 / 回归矩阵），未实现任何动力学算法。
-5. **无轨迹规划**：`robointerp.hpp` 为占位，关节空间 / 笛卡尔空间插值尚未实现。
+5. **无轨迹规划**：关节空间 / 笛卡尔空间插值尚未实现（库中无对应模块）。
 6. **限位为严格区间**：不做角度环绕归一化。
 7. **标准 DH 转换只提供「一步」**：`form_sdh` 给出改进 DH 连杆与
    `base_bias`/`tool_bias`，但工具偏置需要调用方自行右乘（`doc/02` §1.3、`doc/08`）。

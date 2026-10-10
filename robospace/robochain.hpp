@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-11-27 00:39:34
- * Last Modified: 2026-09-25 00:00:00
+ * Last Modified: 2026-10-10 22:09:8
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description: robospace CORE header: robot definition.
@@ -69,13 +69,14 @@ namespace robospace {
          * @brief Homogeneous transform T(j_start, j_end) from the modified DH parameters
          */
         template<typename ChainT, typename VecT>
-        MatX<4, 4, typename ChainT::Scalar> tr(const ChainT &chain, const VecT &q, int j_start, int j_end);
+        auto tr(const ChainT &chain, const VecT &q, int j_start, int j_end) -> MatX<4, 4, typename ChainT::Scalar>;
 
         /**
          * @brief Geometric Jacobian in the world frame, [Jv ; Jw]
          */
         template<typename ChainT, typename VecT>
-        MatX<ChainT::task_dim, ChainT::link_num, typename ChainT::Scalar> jacob(const ChainT &chain, const VecT &q);
+        auto jacob(const ChainT &chain, const VecT &q)
+                -> MatX<ChainT::task_dim, ChainT::link_num, typename ChainT::Scalar>;
 
         /**
          * @brief Damped least-squares inverse kinematics with backtracking line search
@@ -115,7 +116,7 @@ namespace robospace {
         // Topology tag. This class models an OPEN (serial) chain only; closed / parallel
         // mechanisms are a separate model family with a different API (see the notes at
         // the end of this header), so the two never share ambiguous semantics.
-        static constexpr ChainTopology topology = ChainTopology::SERIAL;
+        static constexpr ChainTopo topology = ChainTopo::SERIAL;
 
         // compile-time model traits, also used by the algorithm layer (kinematic_impl)
         static constexpr int task_dim = TASK_DIM;
@@ -199,13 +200,13 @@ namespace robospace {
          * @param q joint vector, [q1, q2, ..., qn]
          * @param settr cache the transform of this configuration into tr(), false by default
          * @param order euler angle order, "ZYX" by default
-         * @return CPt<FP> end effector pose, [x, y, z, rx, ry, rz], angular unit UNIT
+         * @return PoseVec<FP> end effector pose, [x, y, z, rx, ry, rz], angular unit UNIT
          * @throw std::logic_error if the links are not initialised
          * @throw std::invalid_argument if a joint value is out of range or the euler order is invalid
          * @note the transform is taken through the virtual tr(), so a derived class that replaces
          *       the transform (or tr itself) also replaces the transform used here.
          */
-        virtual CPt<FP> fk(const VecX<LINK_NUM, FP> &q, const bool settr = false, const std::string &order = "ZYX")
+        virtual PoseVec<FP> fk(const VecX<LINK_NUM, FP> &q, const bool settr = false, const std::string &order = "ZYX")
         {
             check_joints(q);
             const MatX<4, 4, FP> T = tr(q, 0, LINK_NUM);
@@ -291,7 +292,7 @@ namespace robospace {
          * @throw std::runtime_error if the iteration does not converge
          */
         virtual VecX<LINK_NUM, FP> ik(const VecX<TASK_DIM, FP> &pt,
-                                      const JPt<LINK_NUM, FP> &q0,
+                                      const JointVec<LINK_NUM, FP> &q0,
                                       const FP tol = FP(1e-6),
                                       const int max_iter = 1000,
                                       const std::string &order = "ZYX")
@@ -344,13 +345,13 @@ namespace robospace {
         /**
          * @brief Read the joint state
          *
-         * @return JPt<LINK_NUM, FP> joint vector, [q1, q2, ..., qn], angular unit UNIT
+         * @return JointVec<LINK_NUM, FP> joint vector, [q1, q2, ..., qn], angular unit UNIT
          * @throw std::logic_error if the links are not initialised
          */
-        JPt<LINK_NUM, FP> joints() const
+        JointVec<LINK_NUM, FP> joints() const
         {
             check_init();
-            JPt<LINK_NUM, FP> q;
+            JointVec<LINK_NUM, FP> q;
             for(int i = 0; i < LINK_NUM; i++) {
                 q(i) = links_[i].q(UNIT);
             }
@@ -485,7 +486,7 @@ namespace robospace {
      *
      * RoboSpace is the model layer placeholder: it derives from RoboChain and adds nothing yet.
      * It exists so that robot models can be given a dedicated entry point that follows the
-     * ChainTopology tag without changing RoboChain itself.
+     * ChainTopo tag without changing RoboChain itself.
      */
     template<int TASK_DIM, int LINK_NUM, typename FP = double, AngleUnit UNIT = AngleUnit::DEG>
     class RoboSpace : public RoboChain<TASK_DIM, LINK_NUM, FP, UNIT> {
@@ -508,7 +509,7 @@ namespace robospace {
      * The intended differences with respect to RoboChain are:
      *   - the model holds several serial branches instead of a single link list, so a
      *     joint is addressed by (branch index, joint index) rather than by a flat index;
-     *   - joints are split into actuated and passive ones (see ChainTopology and the
+     *   - joints are split into actuated and passive ones (see ChainTopo and the
      *     planned JointRole tag), because the passive joints are determined by the
      *     loop closure constraint rather than commanded directly;
      *   - fk() becomes an implicit problem: the passive joints are solved so that all
@@ -516,7 +517,7 @@ namespace robospace {
      *     and the branch Jacobians implemented in robokinematic.hpp;
      *   - ik() solves for the actuated joints only, using the platform Jacobian obtained
      *     from the branch Jacobians through the implicit function theorem;
-     *   - topology() reports ChainTopology::CLOSED.
+     *   - topology() reports ChainTopo::CLOSED.
      *
      * Generic user code should therefore switch on `Model::topology` (or use the
      * concrete class it needs) instead of assuming a flat joint indexing scheme.

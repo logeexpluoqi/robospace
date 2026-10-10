@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-11-27 00:39:34
- * Last Modified: 2026-09-25 00:00:00
+ * Last Modified: 2026-10-10 22:06:37
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description: robospace ALGORITHM header: kinematics and inverse kinematics.
@@ -74,11 +74,11 @@ namespace robospace {
          * @param R_target target orientation (ignored by a position task)
          */
         template<typename ChainT>
-        VecX<ChainT::task_dim, typename ChainT::Scalar> task_error(
-                const ChainT &,
-                const MatX<4, 4, typename ChainT::Scalar> &T,
-                const VecX<3, typename ChainT::Scalar> &p_target,
-                const MatX<3, 3, typename ChainT::Scalar> &R_target)
+        auto task_error(const ChainT &,
+                        const MatX<4, 4, typename ChainT::Scalar> &T,
+                        const VecX<3, typename ChainT::Scalar> &p_target,
+                        const MatX<3, 3, typename ChainT::Scalar> &R_target)
+                -> VecX<ChainT::task_dim, typename ChainT::Scalar>
         {
             using FP = typename ChainT::Scalar;
             constexpr int TASK_DIM = ChainT::task_dim;
@@ -103,7 +103,7 @@ namespace robospace {
          * @param q joint vector (expression types are accepted)
          */
         template<typename ChainT, typename VecT>
-        VecX<ChainT::link_num, typename ChainT::Scalar> clamp_joints(const ChainT &chain, const VecT &q)
+        auto clamp_joints(const ChainT &chain, const VecT &q) -> VecX<ChainT::link_num, typename ChainT::Scalar>
         {
             using FP = typename ChainT::Scalar;
             constexpr int LINK_NUM = ChainT::link_num;
@@ -119,7 +119,8 @@ namespace robospace {
          * @brief Convert a joint increment from per radian / per mm into joint state units (UNIT / mm)
          */
         template<typename ChainT, typename VecT>
-        VecX<ChainT::link_num, typename ChainT::Scalar> step_to_joint_unit(const ChainT &chain, const VecT &step)
+        auto step_to_joint_unit(const ChainT &chain,
+                                const VecT &step) -> VecX<ChainT::link_num, typename ChainT::Scalar>
         {
             using FP = typename ChainT::Scalar;
             constexpr int LINK_NUM = ChainT::link_num;
@@ -145,7 +146,8 @@ namespace robospace {
          * @throw std::invalid_argument if the index range is invalid
          */
         template<typename ChainT, typename VecT>
-        MatX<4, 4, typename ChainT::Scalar> tr(const ChainT &chain, const VecT &q, const int j_start, const int j_end)
+        auto tr(const ChainT &chain, const VecT &q, const int j_start, const int j_end)
+                -> MatX<4, 4, typename ChainT::Scalar>
         {
             using FP = typename ChainT::Scalar;
             constexpr int LINK_NUM = ChainT::link_num;
@@ -177,7 +179,8 @@ namespace robospace {
          * @throw std::invalid_argument if a joint value is out of range
          */
         template<typename ChainT, typename VecT>
-        MatX<ChainT::task_dim, ChainT::link_num, typename ChainT::Scalar> jacob(const ChainT &chain, const VecT &q)
+        auto jacob(const ChainT &chain,
+                   const VecT &q) -> MatX<ChainT::task_dim, ChainT::link_num, typename ChainT::Scalar>
         {
             using FP = typename ChainT::Scalar;
             constexpr int TASK_DIM = ChainT::task_dim;
@@ -332,10 +335,9 @@ namespace robospace {
 
                 bool step_found = false;
                 for(int damp_trial = 0; damp_trial < 12; damp_trial++) {
-                    const FP damp = lambda * scale +
-                                    std::numeric_limits<FP>::epsilon() * std::numeric_limits<FP>::epsilon();
-                    const MatX<LINK_NUM, LINK_NUM, FP> A =
-                            JtJ + damp * MatX<LINK_NUM, LINK_NUM, FP>::Identity();
+                    const FP damp =
+                            lambda * scale + std::numeric_limits<FP>::epsilon() * std::numeric_limits<FP>::epsilon();
+                    const MatX<LINK_NUM, LINK_NUM, FP> A = JtJ + damp * MatX<LINK_NUM, LINK_NUM, FP>::Identity();
 
                     VecX<LINK_NUM, FP> step = A.ldlt().solve(Jte);
                     if(!step.allFinite()) {
@@ -349,7 +351,7 @@ namespace robospace {
                     FP max_ratio = FP(0);
                     for(int i = 0; i < LINK_NUM; i++) {
                         const FP cap = (chain.links()[i].jtype() == JointType::REVOLUTE) ? ChainT::kMaxRotationStep
-                                                                                        : ChainT::kMaxTranslationStep;
+                                                                                         : ChainT::kMaxTranslationStep;
                         max_ratio = std::max(max_ratio, std::abs(step(i)) / cap);
                     }
                     if(max_ratio > FP(1)) {

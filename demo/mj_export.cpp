@@ -88,7 +88,7 @@ json spec_to_json(const demo::Spec &s)
 }
 
 /// @brief A pose as a 6-vector (missing orientation entries are zero for a position task)
-json pose_to_json(const rbs::CPt<double> &p)
+json pose_to_json(const rbs::PoseVec<double> &p)
 {
     return json::array({ p(0), p(1), p(2), p(3), p(4), p(5) });
 }
@@ -156,9 +156,9 @@ json export_point_to_point(ChainT &chain, const std::vector<rbs::RoboLink<double
     const std::vector<VecD> &pts = path.poses;
     const int samples = static_cast<int>(pts.size());
 
-    const rbs::CPt<double> p_init = chain.fk(q_init, false, "ZYX");
+    const rbs::PoseVec<double> p_init = chain.fk(q_init, false, "ZYX");
     const VecD pt_tgt = pts.back();
-    rbs::CPt<double> p_tgt = rbs::CPt<double>::Zero();
+    rbs::PoseVec<double> p_tgt = rbs::PoseVec<double>::Zero();
     p_tgt.template head<3>() = pt_tgt.template head<3>();
     if constexpr(D == 6) {
         p_tgt.template tail<3>() = pt_tgt.template tail<3>();
@@ -214,7 +214,7 @@ json export_point_to_point(ChainT &chain, const std::vector<rbs::RoboLink<double
             worst_limit_joint = j;
         }
 
-        const rbs::CPt<double> pf = chain.fk(q, false, "ZYX");
+        const rbs::PoseVec<double> pf = chain.fk(q, false, "ZYX");
         jtraj.push_back(std::vector<double>(q.data(), q.data() + N));
         jfk.push_back(std::vector<double>(pf.data(), pf.data() + 6));
 
@@ -315,12 +315,12 @@ json export_joint_space(ChainT &chain,
         for(int i = 0; i < N; ++i) {
             q(i) = std::max(q_min(i), std::min(q_max(i), q(i)));
         }
-        const rbs::CPt<double> pf = chain.fk(q, false, "ZYX");
+        const rbs::PoseVec<double> pf = chain.fk(q, false, "ZYX");
         jtraj.push_back(std::vector<double>(q.data(), q.data() + N));
         jfk.push_back(std::vector<double>(pf.data(), pf.data() + 6));
     }
 
-    const rbs::CPt<double> p_start = chain.fk(demo::to_vec<N>(spec.q_init), false, "ZYX");
+    const rbs::PoseVec<double> p_start = chain.fk(demo::to_vec<N>(spec.q_init), false, "ZYX");
     std::cerr << "  [JS]  " << std::left << std::setw(14) << spec.id << std::right
               << " 关节空间演示（无笛卡尔目标），样本 " << kJointSpaceSamples << "，target_pose = null\n";
 

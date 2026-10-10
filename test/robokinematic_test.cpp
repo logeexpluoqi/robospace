@@ -82,7 +82,7 @@ TEST(RoboChainLifecycle, UninitialisedChainThrowsInsteadOfCrashing)
 {
     Chain7 chain;
     rbs::VecX<7, double> q = rbs::VecX<7, double>::Zero();
-    rbs::CPt<double> pt = rbs::CPt<double>::Zero();
+    rbs::PoseVec<double> pt = rbs::PoseVec<double>::Zero();
 
     EXPECT_THROW(chain.tr(q), std::logic_error);
     EXPECT_THROW(chain.fk(q), std::logic_error);
@@ -166,7 +166,7 @@ TEST(RoboChainForward, OutOfRangeJointsThrowWithIndex)
     q(6) = -46.0;
     EXPECT_THROW(chain.jacob(q), std::invalid_argument);
     EXPECT_THROW(chain.joints(q), std::invalid_argument);
-    EXPECT_THROW(chain.ik(rbs::CPt<double>::Zero(), q), std::invalid_argument);
+    EXPECT_THROW(chain.ik(rbs::PoseVec<double>::Zero(), q), std::invalid_argument);
 
     // boundary values are valid
     q(6) = 45.0;
@@ -353,7 +353,7 @@ namespace {
     public:
         MockFkChain() { Chain7::create("mock-fk", robospace_test::xbot7Links()); }
 
-        MOCK_METHOD(rbs::CPt<double>, fk, (const Vec7 &, bool, const std::string &), (override));
+        MOCK_METHOD(rbs::PoseVec<double>, fk, (const Vec7 &, bool, const std::string &), (override));
     };
 
     /**
@@ -366,7 +366,7 @@ namespace {
         using Chain7::ik; // keep the "current joint state as initial guess" overload visible
 
         rbs::VecX<7, double> ik(const rbs::VecX<6, double> &,
-                                const rbs::JPt<7, double> &,
+                                const rbs::JointVec<7, double> &,
                                 double,
                                 int,
                                 const std::string &) override
@@ -388,13 +388,13 @@ TEST(RoboChainVirtual, SubclassCanReplaceForwardKinematicsWithGmock)
     // fk is virtual, so a derived class can replace the forward kinematics algorithm;
     // calls through the base class interface must reach the replacement
     MockFkChain mock;
-    rbs::CPt<double> fixed = rbs::CPt<double>::Zero();
+    rbs::PoseVec<double> fixed = rbs::PoseVec<double>::Zero();
     fixed(0) = 11.0;
     fixed(5) = -22.0;
     EXPECT_CALL(mock, fk(_, _, _)).Times(1).WillOnce(::testing::Return(fixed));
 
     Chain7 *base = &mock;
-    const rbs::CPt<double> pose = base->fk(rbs::VecX<7, double>::Zero());
+    const rbs::PoseVec<double> pose = base->fk(rbs::VecX<7, double>::Zero());
     EXPECT_TRUE(pose.isApprox(fixed, 0.0));
 }
 
@@ -438,8 +438,8 @@ TEST(RoboChainTypes, RoboSpaceIsAUsableChain)
 
 TEST(RoboChainTypes, TypeAliasesMatchEigen)
 {
-    static_assert(std::is_same_v<rbs::CPt<double>, Eigen::Matrix<double, 6, 1>>);
-    static_assert(std::is_same_v<rbs::JPt<7, double>, Eigen::Matrix<double, 7, 1>>);
+    static_assert(std::is_same_v<rbs::PoseVec<double>, Eigen::Matrix<double, 6, 1>>);
+    static_assert(std::is_same_v<rbs::JointVec<7, double>, Eigen::Matrix<double, 7, 1>>);
     static_assert(std::is_same_v<rbs::VecX<3, float>, Eigen::Matrix<float, 3, 1>>);
     static_assert(std::is_same_v<rbs::MatX<4, 4, double>, Eigen::Matrix<double, 4, 4>>);
     static_assert(rbs::DYNAMIC == Eigen::Dynamic);

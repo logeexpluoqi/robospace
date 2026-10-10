@@ -1,7 +1,7 @@
 /**
  * Author: luoqi
  * Created Date: 2025-12-04 23:31:36
- * Last Modified: 2026-04-06 21:52:43
+ * Last Modified: 2026-10-10 22:39:37
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2025 <*****>
  * Description:
@@ -27,7 +27,7 @@ namespace robospace {
      * loop-closure solver); the tag exists so that generic user code can distinguish
      * the two families without relying on class names.
      */
-    enum class ChainTopology {
+    enum class ChainTopo {
         SERIAL, // open chain: one path from base to end effector
         CLOSED, // closed / parallel chain: reserved, not implemented yet
     };
@@ -35,10 +35,10 @@ namespace robospace {
     const int DYNAMIC = -1; // dynamic dimension
 
     template<typename FP = double>
-    using CPt = Eigen::Vector<FP, 6>; // <x, y, z, rx, ry, rz>, point in cartesian space
+    using PoseVec = Eigen::Vector<FP, 6>; // <x, y, z, rx, ry, rz>, cartesian pose vector
 
     template<int N, typename FP = double>
-    using JPt = Eigen::Vector<FP, N>; // joint point in joint space
+    using JointVec = Eigen::Vector<FP, N>; // joint configuration vector in joint space
 
     template<int N = DYNAMIC, typename FP = double>
     using VecX = Eigen::Vector<FP, N>;

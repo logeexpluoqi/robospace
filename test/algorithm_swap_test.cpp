@@ -101,7 +101,7 @@ namespace {
         using Base::ik; // keep the base overloads visible for the non-overridden paths
 
         Vec7 ik(const rbs::VecX<6, double> &,
-                const rbs::JPt<7, double> &,
+                const rbs::JointVec<7, double> &,
                 double,
                 int,
                 const std::string &) override

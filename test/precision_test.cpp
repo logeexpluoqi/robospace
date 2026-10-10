@@ -294,8 +294,8 @@ TEST(PrecisionCombinations, FloatAndDoubleDescribeTheSamePhysicalPose)
 
     for(const auto &q_deg : targetConfigs()) {
         const rbs::VecX<6, float> qf = q_deg.cast<float>();
-        const rbs::CPt<double> pf = fchain.fk(qf).cast<double>();
-        const rbs::CPt<double> pd = dchain.fk(q_deg);
+        const rbs::PoseVec<double> pf = fchain.fk(qf).cast<double>();
+        const rbs::PoseVec<double> pd = dchain.fk(q_deg);
         EXPECT_LT((pf - pd).cwiseAbs().maxCoeff(), 1e-2); // mm / deg, float epsilon scale
 
         const Eigen::Matrix4d Tf = fchain.tr(qf).cast<double>();

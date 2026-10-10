@@ -65,7 +65,7 @@ int main()
 
     demo::rule("2] 零位自检：a1 + a2 = 800 mm");
     const rbs::VecX<4, double> q_zero(0.0, 0.0, 100.0, 90.0); // documented zero position
-    const rbs::CPt<double> p_zero = scara.fk(q_zero, false, "ZYX");
+    const rbs::PoseVec<double> p_zero = scara.fk(q_zero, false, "ZYX");
     demo::print_pose("  零位工具点    :", p_zero);
     std::cout << "  水平半径 |xy| = " << std::fixed << std::setprecision(3)
               << std::hypot(p_zero(0), p_zero(1)) << " mm，a1 + a2 = 425 + 375 = 800 mm，\n"

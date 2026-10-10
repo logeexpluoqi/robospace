@@ -57,7 +57,7 @@ namespace demo {
         std::cout << "\n";
     }
 
-    inline void print_pose(const char *label, const rbs::CPt<double> &p)
+    inline void print_pose(const char *label, const rbs::PoseVec<double> &p)
     {
         std::cout << label << " 位置 " << std::setw(10) << std::fixed << std::setprecision(3) << p(0)
                   << std::setw(10) << p(1) << std::setw(10) << p(2) << " mm  |  姿态 " << std::setw(9) << p(3)
@@ -89,7 +89,7 @@ namespace demo {
         double worst_limit = 0.0;    ///< largest joint-limit utilisation over the motion (1 = at a limit)
         int worst_limit_joint = -1;  ///< which joint was closest to its limit (0 based)
         rbs::VecX<N, double> q_final = rbs::VecX<N, double>::Zero();
-        rbs::CPt<double> pose_final = rbs::CPt<double>::Zero();
+        rbs::PoseVec<double> pose_final = rbs::PoseVec<double>::Zero();
     };
 
     /**
@@ -121,7 +121,7 @@ namespace demo {
         MotionStats<N> st;
         st.legs = static_cast<int>(spec.path.size());
 
-        const rbs::CPt<double> p_init = chain.fk(q_init, false, "ZYX");
+        const rbs::PoseVec<double> p_init = chain.fk(q_init, false, "ZYX");
 
         std::cout << "  运动描述        : " << spec.move << "\n";
         print_pose("  初始位姿        :", p_init);
@@ -140,7 +140,7 @@ namespace demo {
         st.samples = static_cast<int>(pts.size());
 
         const rbs::VecX<D, double> pt_tgt = pts.back();
-        rbs::CPt<double> pose_tgt = rbs::CPt<double>::Zero();
+        rbs::PoseVec<double> pose_tgt = rbs::PoseVec<double>::Zero();
         pose_tgt.template head<3>() = pt_tgt.template head<3>();
         if constexpr(D == 6) {
             pose_tgt.template tail<3>() = pt_tgt.template tail<3>();
@@ -207,7 +207,7 @@ namespace demo {
                 st.worst_limit_joint = j;
             }
 
-            const rbs::CPt<double> pf = chain.fk(q, false, "ZYX");
+            const rbs::PoseVec<double> pf = chain.fk(q, false, "ZYX");
             const double perr = (pf.template head<3>() - pt.template head<3>()).norm();
             double aerr = 0.0;
             if constexpr(D == 6) {

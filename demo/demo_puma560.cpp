@@ -67,7 +67,7 @@ int main()
     demo::print_link_table(links);
 
     demo::rule("2] 初始位姿 -> 工具路径 -> 运动过程");
-    const rbs::CPt<double> zero_pose = puma.fk(rbs::VecX<6, double>::Zero(), false, "ZYX");
+    const rbs::PoseVec<double> zero_pose = puma.fk(rbs::VecX<6, double>::Zero(), false, "ZYX");
     std::cout << "  零位（所有关节角 0）腕心位置参考：\n";
     demo::print_pose("    零位位姿      :", zero_pose);
     demo::MotionStats<6> st = demo::run_point_to_point(puma, spec, q_init, 10, 1e-9);

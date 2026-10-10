@@ -631,7 +631,7 @@ namespace demo {
 
         PathSamples<ChainT::task_dim> out;
 
-        const rbs::CPt<double> p_init = chain.fk(q_init, false, "ZYX");
+        const rbs::PoseVec<double> p_init = chain.fk(q_init, false, "ZYX");
         const Mat4 T_init = rbs::trvec2tform<double, AngleUnit::DEG>(p_init, "ZYX");
         const Mat3 R_init = T_init.template block<3, 3>(0, 0);
 
@@ -644,7 +644,7 @@ namespace demo {
             return T;
         };
         const auto push = [&](const Mat4 &T, const int leg) {
-            const rbs::CPt<double> pose = rbs::tform2trvec<double, AngleUnit::DEG>(T, "ZYX");
+            const rbs::PoseVec<double> pose = rbs::tform2trvec<double, AngleUnit::DEG>(T, "ZYX");
             VecD pt;
             if constexpr(ChainT::task_dim == 6) {
                 pt = pose;

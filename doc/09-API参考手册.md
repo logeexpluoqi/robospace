@@ -5,7 +5,7 @@
 >
 > - **定位**：面向两类读者——① 第一次使用本库、希望照着例子把程序跑起来的人；② 已经上手、需要逐个接口查签名/参数/返回值/异常/陷阱的人。
 > - **与其它文档的分工**：`doc/01`–`doc/08` 讲**数学原理与推导**（为什么这样算、误差从哪里来、如何证明）；本文讲**接口契约**（怎么调用、参数含义、边界行为、会抛什么异常、有哪些坑）。原理细节一律交叉引用，不在本文重复推导。
-> - **源码对应**：`robospace/` 目录下全部头文件（`robotype.h`、`robomath.hpp`、`robolink.hpp`、`robochain.hpp`、`robokinematic.hpp`、`robotensor.hpp`、`robodynamic.hpp`、`robointerp.hpp`、`robospace.h`）。
+> - **源码对应**：`robospace/` 目录下全部头文件（`robotype.h`、`robomath.hpp`、`robolink.hpp`、`robochain.hpp`、`robokinematic.hpp`、`robotensor.hpp`、`robodynamic.hpp`、`robospace.h`）。
 > - **准确性声明**：本文所有签名、默认值、单位、异常类型与消息文本均逐条与头文件核对；所有代码示例都集中在一个 `.cpp` 中真实编译、真实运行，文中数值均为**实测输出**（见 §2.4 的编译命令）。若本文与头文件冲突，**以头文件为准**。
 
 ---
@@ -40,7 +40,7 @@
 
 | 层 | 头文件 | 覆盖内容 |
 | --- | --- | --- |
-| 类型层 | `robotype.h` | `AngleUnit`、`ChainTopology`、`DYNAMIC`、`CPt`/`JPt`/`VecX`/`MatX` |
+| 类型层 | `robotype.h` | `AngleUnit`、`ChainTopo`、`DYNAMIC`、`PoseVec`/`JointVec`/`VecX`/`MatX` |
 | 数学层 | `robomath.hpp` | 角度换算、欧拉角/旋转矩阵/四元数/齐次变换互转、`itform`、`rank`、`pinv` |
 | 模型层 | `robolink.hpp` | `JointType`、`RoboLink`、`StandardDhLink`、`form_sdh` |
 | 模型层 | `robochain.hpp` | `RoboChain`（模型 + 关节状态 + 算法虚接口 + 变换缓存）、`RoboSpace`（空占位） |
@@ -48,7 +48,7 @@
 | 张量层 | `robotensor.hpp` | `kron`、`vecmat` |
 | 聚合 | `robospace.h` | 仅 include，无定义 |
 
-**明确不在覆盖范围内的（尚未实现）**：`robodynamic.hpp`（动力学）、`robointerp.hpp`（轨迹插值）、
+**明确不在覆盖范围内的（尚未实现）**：`robodynamic.hpp`（动力学）、轨迹插值（关节空间/笛卡尔空间规划）、
 `RoboClosedChain`（闭链/并联）、任意任务子空间（如平面位姿 `[x,y,φ]`）、浮动基座、关节弹性。
 第 12 章会列出它们的**规划接口**并标注「尚未实现」。
 
@@ -119,7 +119,7 @@ int main()
     const rbs::VecX<3, double> q(30.0, 45.0, 0.0);
 
     // 正运动学：TASK_DIM = 3，但 fk() 仍返回完整 6 维位姿 [x, y, z, rx, ry, rz]
-    const rbs::CPt<double> pose = arm.fk(q, /*settr=*/true);
+    const rbs::PoseVec<double> pose = arm.fk(q, /*settr=*/true);
     std::cout << "pose = " << pose.transpose() << "\n";
 
     // 位置雅可比 (3 x 3)；转动关节列为 mm/rad
@@ -170,7 +170,7 @@ int main()
     rbs::RoboChain<6, 6, double, rbs::AngleUnit::DEG> arm("arm6", links);
 
     const rbs::VecX<6, double> q = { 10.0, -20.0, 30.0, -40.0, 50.0, -60.0 };
-    const rbs::CPt<double> pose = arm.fk(q, true);
+    const rbs::PoseVec<double> pose = arm.fk(q, true);
 
     const rbs::MatX<6, 6, double> J      = arm.jacob(q);
     const rbs::MatX<6, 6, double> Jpinv  = arm.pinvjacob(q);   // = pinv(J)
@@ -274,7 +274,7 @@ g++ -std=c++20 -O2 -I. -I3rd /tmp/api_doc_examples.cpp -o /tmp/api_doc_examples 
 | --- | --- | --- |
 | 函数 / 方法 | 全小写 + 下划线 | `form_sdh`、`pinvjacob`、`dh_terms`、`check_joints`、`deg2rad` |
 | 类型 / 类 / 模板 | PascalCase（缩写词保持大写） | `RoboChain`、`RoboLink`、`StandardDhLink`、`JointType`、`VecX` |
-| 枚举值 | 全大写 | `AngleUnit::DEG`、`JointType::REVOLUTE`、`ChainTopology::SERIAL` |
+| 枚举值 | 全大写 | `AngleUnit::DEG`、`JointType::REVOLUTE`、`ChainTopo::SERIAL` |
 | 编译期常量 / `constexpr` 成员 | 小写 `k` 前缀 | `kPi`、`kMaxRotationStep` |
 | 静态 `constexpr` 特征 | 小写下划线 | `task_dim`、`link_num`、`unit`、`topology` |
 | 私有成员 | 尾随下划线 | `links_`、`q_`、`T_`、`qlim_` |
@@ -330,7 +330,7 @@ $[x,y,z,r_x,r_y,r_z]$ 的约定见 `doc/01`、`doc/03`。
 | `FP` | `RoboLink`、`RoboChain`、`StandardDhLink`、`form_sdh` | 浮点类型 | `double` |
 | `UNIT` | `RoboLink`、`RoboChain`、`form_sdh` | `AngleUnit::DEG` / `RAD` | `AngleUnit::DEG` |
 | `T` | `robomath` 各函数 | 浮点类型 | `double` |
-| `N` | `VecX`/`JPt`/`deg2rad` 向量重载 | 编译期维数 | `DYNAMIC`（`VecX`）/ 必填（`JPt`） |
+| `N` | `VecX`/`JointVec`/`deg2rad` 向量重载 | 编译期维数 | `DYNAMIC`（`VecX`）/ 必填（`JointVec`） |
 | `ROWS`,`COLS` | `MatX` | 编译期维数 | 均 `DYNAMIC` |
 
 编译期约束（`robochain.hpp` 内 `static_assert`）：
@@ -397,7 +397,6 @@ graph TD
     TYPE["robotype.h<br/>基础类型与别名"]
     TENSOR["robotensor.hpp<br/>张量：kron / vecmat"]
     DYN["robodynamic.hpp<br/>动力学占位（尚未实现）"]
-    INTERP["robointerp.hpp<br/>插值占位（尚未实现）"]
     EIGEN["3rd/Eigen"]
 
     ROBO --> KIN
@@ -407,7 +406,6 @@ graph TD
     ROBO --> TYPE
     ROBO --> TENSOR
     ROBO --> DYN
-    ROBO --> INTERP
     KIN --> CHAIN
     CHAIN --> LINK
     CHAIN --> MATH
@@ -415,7 +413,6 @@ graph TD
     MATH --> TYPE
     TENSOR --> TYPE
     DYN --> KIN
-    INTERP --> MATH
     TYPE --> EIGEN
     MATH --> EIGEN
 ```
@@ -424,14 +421,13 @@ graph TD
 
 | 头文件 | 提供了什么 | 何时需要 include |
 | --- | --- | --- |
-| `robospace/robotype.h` | `AngleUnit`、`ChainTopology`、`DYNAMIC`、`CPt/JPt/VecX/MatX` | 只用到别名/枚举时；通常由其它头间接带入 |
+| `robospace/robotype.h` | `AngleUnit`、`ChainTopo`、`DYNAMIC`、`PoseVec/JointVec/VecX/MatX` | 只用到别名/枚举时；通常由其它头间接带入 |
 | `robospace/robomath.hpp` | 角度换算、欧拉/四元数/齐次互转、`itform`、`rank`、`pinv` | 需要姿态换算或伪逆/判秩 |
 | `robospace/robolink.hpp` | `JointType`、`RoboLink`、`StandardDhLink`、`form_sdh` | 需要单独构造/转换连杆，或做标准 DH 转换 |
 | `robospace/robochain.hpp` | `RoboChain`、`RoboSpace`、虚接口、`kinematic_impl` **声明** | 只需要定义机器人/读写状态，或在派生类中覆写 |
 | `robospace/robokinematic.hpp` | `kinematic_impl::tr/jacob/ik` **定义** + 内部工具 | **任何调用 `tr/fk/jacob/pinvjacob/ik` 的程序** |
 | `robospace/robotensor.hpp` | `kron`、`vecmat` | 手眼标定/张量展开 |
 | `robospace/robodynamic.hpp` | 规划中的动力学接口（**未实现**） | 仅阅读，当前无可用内容 |
-| `robospace/robointerp.hpp` | 空（**未实现**） | 仅阅读 |
 | `robospace/robospace.h` | 聚合以上全部 | 想要全量能力、不介意编译时间 |
 
 ### 4.3 包含规则（是坑，务必读）
@@ -455,10 +451,10 @@ graph TD
 | 名称 | 定义 | 说明 |
 | --- | --- | --- |
 | `AngleUnit` | `enum class { DEG, RAD }` | 角度单位标签；作为 `RoboLink`/`RoboChain`/`form_sdh` 的模板参数 |
-| `ChainTopology` | `enum class { SERIAL, CLOSED }` | 链拓扑标签；`RoboChain::topology == SERIAL`，`CLOSED` 为闭链预留（未实现） |
+| `ChainTopo` | `enum class { SERIAL, CLOSED }` | 链拓扑标签；`RoboChain::topology == SERIAL`，`CLOSED` 为闭链预留（未实现） |
 | `DYNAMIC` | `const int = -1` | 动态维数标记，与 `Eigen::Dynamic` 取值一致；**建议只在本库别名里用，不与 `Eigen::Dynamic` 混用** |
-| `CPt<FP = double>` | `Eigen::Vector<FP, 6>` | 笛卡尔位姿向量 $[x,y,z,r_x,r_y,r_z]$（列向量） |
-| `JPt<N, FP = double>` | `Eigen::Vector<FP, N>` | $N$ 维关节向量（**编译期固定**） |
+| `PoseVec<FP = double>` | `Eigen::Vector<FP, 6>` | 笛卡尔位姿向量 $[x,y,z,r_x,r_y,r_z]$（列向量） |
+| `JointVec<N, FP = double>` | `Eigen::Vector<FP, N>` | $N$ 维关节向量（**编译期固定**） |
 | `VecX<N = DYNAMIC, FP = double>` | `Eigen::Vector<FP, N>` | 通用向量；`VecX<>` 即动态 `double` 向量 |
 | `MatX<ROWS = DYNAMIC, COLS = DYNAMIC, FP = double>` | `Eigen::Matrix<FP, ROWS, COLS>` | 通用矩阵；`MatX<>` 即动态 `double` 矩阵 |
 
@@ -474,16 +470,16 @@ rbs::VecX<> v(3);                        // 动态大小 double 向量
 v << 1.0, 2.0, 3.0;
 rbs::MatX<> M(2, 2);                     // 动态大小 double 矩阵
 M.setIdentity();
-rbs::JPt<4> jp;                          // 固定 4 维 double 向量
+rbs::JointVec<4> jp;                          // 固定 4 维 double 向量
 
-rbs::CPt<double> pose;                   // = Eigen::Vector<double, 6>
+rbs::PoseVec<double> pose;                   // = Eigen::Vector<double, 6>
 ```
 
 实测输出：
 
 ```text
 DYNAMIC = -1
-VecX<> size = 3, MatX<> = 2x2, JPt<4> size = 4
+VecX<> size = 3, MatX<> = 2x2, JointVec<4> size = 4
 ```
 
 **注意**：`VecX`/`MatX` 的 `T` 参数排在维数**之后**（`VecX<N, T>`）；这与常见写法 `Vector<T,N>` 相反，
@@ -758,7 +754,7 @@ class RoboChain;
 
 | 成员 | 类型 | 值 / 含义 |
 | --- | --- | --- |
-| `topology` | `static constexpr ChainTopology` | 恒为 `ChainTopology::SERIAL`（本类只建模开链） |
+| `topology` | `static constexpr ChainTopo` | 恒为 `ChainTopo::SERIAL`（本类只建模开链） |
 | `task_dim` | `static constexpr int` | `= TASK_DIM` |
 | `link_num` | `static constexpr int` | `= LINK_NUM` |
 | `unit` | `static constexpr AngleUnit` | `= UNIT` |
@@ -793,7 +789,7 @@ std::cout << arm.initialized() << " " << arm.name() << " " << arm.links()[0].nam
 | 接口 | 签名 | 异常 | 说明 |
 | --- | --- | --- | --- |
 | 写关节 | `void joints(const VecX<LINK_NUM,FP>& q)` | 未初始化 → `logic_error`；越限 → `invalid_argument`（消息含关节下标） | 逐关节写入 `links_[i].q(q(i), UNIT)` |
-| 读关节 | `JPt<LINK_NUM,FP> joints() const` | 未初始化 → `logic_error` | 返回 `[q1..qn]`，转动单位 `UNIT`、移动单位 mm |
+| 读关节 | `JointVec<LINK_NUM,FP> joints() const` | 未初始化 → `logic_error` | 返回 `[q1..qn]`，转动单位 `UNIT`、移动单位 mm |
 | 写偏移 | `void offsets(const VecX<LINK_NUM,FP>& offset)` | 未初始化 → `logic_error` | 写入各连杆零位偏移（**不校验范围**） |
 | 读偏移 | `VecX<LINK_NUM,FP> offsets() const` | 未初始化 → `logic_error` | |
 
@@ -833,7 +829,7 @@ std::cout << T03.block<3, 1>(0, 3).transpose() << " mm\n";
 ### 8.6 算法接口：`fk`（正运动学）
 
 ```cpp
-virtual CPt<FP> fk(const VecX<LINK_NUM,FP>& q,
+virtual PoseVec<FP> fk(const VecX<LINK_NUM,FP>& q,
                    bool settr = false,
                    const std::string& order = "ZYX");
 ```
@@ -844,7 +840,7 @@ virtual CPt<FP> fk(const VecX<LINK_NUM,FP>& q,
 | `settr` | `bool` | `false` | 为 `true` 时把该位形的变换写入缓存 `T_` |
 | `order` | `const std::string&` | `"ZYX"` | 姿态输出的欧拉角顺序；`fk` **始终**返回 6 维位姿，因此**无论 `TASK_DIM` 是 3 还是 6 都会用到并校验 `order`** |
 
-**返回**：`CPt<FP>`，完整 6 维位姿 $[x,y,z,r_x,r_y,r_z]$（**即使 `TASK_DIM == 3` 也返回 6 维！**），
+**返回**：`PoseVec<FP>`，完整 6 维位姿 $[x,y,z,r_x,r_y,r_z]$（**即使 `TASK_DIM == 3` 也返回 6 维！**），
 长度 mm，角度 `UNIT`。
 
 **异常**：未初始化 → `logic_error`；关节越限 → `invalid_argument`；`order` 非法 →
@@ -855,7 +851,7 @@ virtual CPt<FP> fk(const VecX<LINK_NUM,FP>& q,
 与 `tr(q,0,LINK_NUM)` 一致（`fk(q, true)` 后 `tr().isApprox(tr(q,0,n))` 为 `true`，实测）。
 
 ```cpp
-const rbs::CPt<double> pose = arm.fk(q, /*settr=*/true, "ZYX");
+const rbs::PoseVec<double> pose = arm.fk(q, /*settr=*/true, "ZYX");
 // 实测 arm6 @ q={10,-20,30,-40,50,-60}: 280.3884 131.0280 514.2712 -173.5511 41.3055 176.4130
 ```
 
@@ -917,7 +913,7 @@ std::cout << (J * Jp - rbs::MatX<6,6,double>::Identity()).cwiseAbs().maxCoeff() 
 
 ```cpp
 virtual VecX<LINK_NUM, FP> ik(const VecX<TASK_DIM,FP>& pt,
-                              const JPt<LINK_NUM,FP>& q0,
+                              const JointVec<LINK_NUM,FP>& q0,
                               FP tol = FP(1e-6),
                               int max_iter = 1000,
                               const std::string& order = "ZYX");
@@ -937,8 +933,8 @@ virtual VecX<LINK_NUM, FP> ik(const VecX<TASK_DIM,FP>& pt,
 
 | 参数 | 类型 | 默认 | 单位 | 说明 |
 | --- | --- | --- | --- | --- |
-| `pt` | `VecX<TASK_DIM,FP>` | — | mm / `UNIT` | 目标：`TASK_DIM==3` 为 $[x,y,z]$；`TASK_DIM==6` 为 $[x,y,z,r_x,r_y,r_z]$（即 `CPt<FP>`） |
-| `q0` | `JPt<LINK_NUM,FP>` | — | 转动 `UNIT`/移动 mm | 初值（仅重载 A） |
+| `pt` | `VecX<TASK_DIM,FP>` | — | mm / `UNIT` | 目标：`TASK_DIM==3` 为 $[x,y,z]$；`TASK_DIM==6` 为 $[x,y,z,r_x,r_y,r_z]$（即 `PoseVec<FP>`） |
+| `q0` | `JointVec<LINK_NUM,FP>` | — | 转动 `UNIT`/移动 mm | 初值（仅重载 A） |
 | `tol` | `FP` | `1e-6` | 与任务误差同量纲 | 任务误差向量 2-范数的收敛阈值；混合了 mm 与 rad（6 维任务） |
 | `max_iter` | `int` | `1000` | — | 最大迭代次数 |
 | `setj` | `bool` | `false` | — | 为 `true` 时把解回写到关节状态（`joints(q)`）（仅重载 B） |
@@ -1056,12 +1052,12 @@ graph LR
 
 | 函数 | 签名（省略 `template<...>`） | 说明 |
 | --- | --- | --- |
-| `tr` | `MatX<4,4,ChainT::Scalar> tr(const ChainT&, const VecT& q, int j_start, int j_end)` | 子链变换累乘；不校验限位；异常同 §8.5 |
-| `jacob` | `MatX<ChainT::task_dim, ChainT::link_num, ChainT::Scalar> jacob(const ChainT&, const VecT& q)` | 解析几何雅可比；先 `check_joints` |
+| `tr` | `auto tr(const ChainT&, const VecT& q, int j_start, int j_end) -> MatX<4,4,ChainT::Scalar>` | 子链变换累乘；不校验限位；异常同 §8.5 |
+| `jacob` | `auto jacob(const ChainT&, const VecT& q) -> MatX<ChainT::task_dim, ChainT::link_num, ChainT::Scalar>` | 解析几何雅可比；先 `check_joints` |
 | `ik` | `VecT ik(ChainT&, const PoseT& pt, const VecT& q0, ChainT::Scalar tol, int max_iter, const std::string& order)` | 阻尼最小二乘 IK；`chain` 取**非 const 引用**（迭代中经 `jacob(q,true)` 写缓存） |
-| `task_error` | `VecX<ChainT::task_dim, Scalar> task_error(const ChainT&, const MatX<4,4,Scalar>& T, const VecX<3,Scalar>& p_t, const MatX<3,3,Scalar>& R_t)` | 任务误差：6 维 = `[位置误差; 姿态旋转向量]`，3 维 = 仅位置 |
-| `clamp_joints` | `VecX<ChainT::link_num, Scalar> clamp_joints(const ChainT&, const VecT& q)` | 逐关节 clip 进各自限位（按链单位） |
-| `step_to_joint_unit` | `VecX<ChainT::link_num, Scalar> step_to_joint_unit(const ChainT&, const VecT& step)` | 把「每 rad」的关节增量换算成链单位（`DEG` 时转动关节乘 `180/π`） |
+| `task_error` | `auto task_error(const ChainT&, const MatX<4,4,Scalar>& T, const VecX<3,Scalar>& p_t, const MatX<3,3,Scalar>& R_t) -> VecX<ChainT::task_dim, Scalar>` | 任务误差：6 维 = `[位置误差; 姿态旋转向量]`，3 维 = 仅位置 |
+| `clamp_joints` | `auto clamp_joints(const ChainT&, const VecT& q) -> VecX<ChainT::link_num, Scalar>` | 逐关节 clip 进各自限位（按链单位） |
+| `step_to_joint_unit` | `auto step_to_joint_unit(const ChainT&, const VecT& step) -> VecX<ChainT::link_num, Scalar>` | 把「每 rad」的关节增量换算成链单位（`DEG` 时转动关节乘 `180/π`） |
 
 > 因为 `tr/jacob/ik` 是**自由函数模板**、以链为第一个参数，算法与模型解耦；它们被 `RoboChain` 的虚接口
 > 转发调用（见 §8.10）。
@@ -1411,11 +1407,7 @@ public:
 规划算法：递归牛顿-欧拉（RNEA，$O(n)$）、质量矩阵用 CRBA 或 n 次 RNEA、正动力学由质量矩阵 + 递推、
 辨识用回归形式 $\tau=Y(q,\dot q,\ddot q)\theta$。命名空间 `robospace` 内当前**为空**（无任何可用符号）。
 
-### 12.2 `robointerp.hpp`（轨迹插值，尚未实现）
-
-命名空间 `robospace` 内**为空**。规划中的关节空间/笛卡尔空间轨迹规划尚未实现。
-
-### 12.3 `RoboSpace`（模型层空派生占位）
+### 12.2 `RoboSpace`（模型层空派生占位）
 
 ```cpp
 template<int TASK_DIM, int LINK_NUM, typename FP = double, AngleUnit UNIT = AngleUnit::DEG>
@@ -1426,10 +1418,10 @@ public:
 };
 ```
 
-它**派生自 `RoboChain` 但未添加任何成员**，只是为「机器人模型」保留一个遵循 `ChainTopology` 标签的入口
+它**派生自 `RoboChain` 但未添加任何成员**，只是为「机器人模型」保留一个遵循 `ChainTopo` 标签的入口
 点。当前用 `RoboChain` 与用 `RoboSpace` 等价（`topology` 仍为 `SERIAL`、接口一致）。
 
-### 12.4 `RoboClosedChain`（闭链/并联，仅注释预留）
+### 12.3 `RoboClosedChain`（闭链/并联，仅注释预留）
 
 闭链**尚未实现**，仅以注释形式在 `robochain.hpp` 末尾预留了接口族。规划中的形态：
 
@@ -1446,7 +1438,7 @@ class RoboClosedChain;
 - 关节分为**主动/被动**（计划新增 `JointRole` 标签），被动关节由闭环约束决定；
 - `fk()` 变为**隐式问题**：求解被动关节使各支链在平台位姿上一致（计划复用阻尼最小二乘与支链雅可比）；
 - `ik()` 只对**主动关节**求解，平台雅可比用隐函数定理由支链雅可比得到；
-- `topology` 静态成员报告 `ChainTopology::CLOSED`（沿用 `RoboChain::topology` 的静态标签形式）。
+- `topology` 静态成员报告 `ChainTopo::CLOSED`（沿用 `RoboChain::topology` 的静态标签形式）。
 
 **通用用户代码应基于 `Model::topology` 分支**（或直接使用所需的具体类），而不要假设扁平关节索引。
 
@@ -1516,7 +1508,7 @@ tol <= 0 -> invalid_argument: tol must be positive
 | | `qlim` | `UNIT`(转动)/mm(移动) |
 | | `base_bias`,`tool_bias` | 无单位（mm 平移、`UNIT` 里的角在矩阵内为 rad） |
 | `RoboChain::tr/fk/jacob/ik/pinvjacob` | `q` | 转动 `UNIT` / 移动 mm |
-| `RoboChain::fk` | 返回 `CPt<FP>` | $[x,y,z]$ mm；$[r_x,r_y,r_z]$ `UNIT` |
+| `RoboChain::fk` | 返回 `PoseVec<FP>` | $[x,y,z]$ mm；$[r_x,r_y,r_z]$ `UNIT` |
 | `RoboChain::jacob` | 返回 | 线速度行 mm/rad（转动）/ mm/mm（移动）；角速度行 1（转动）/ 0（移动） |
 | `RoboChain::ik` | `pt` | $[x,y,z]$ mm；$[r_x,\dots]$ `UNIT` |
 | | `tol` | 任务误差 2-范数（混合 mm/rad） |
@@ -1550,7 +1542,7 @@ std::cout << arm.joints().transpose() << "\n";
 ### 15.2 正运动学与子链变换
 
 ```cpp
-const rbs::CPt<double> pose = arm.fk(q, /*settr=*/true);   // 写缓存
+const rbs::PoseVec<double> pose = arm.fk(q, /*settr=*/true);   // 写缓存
 const rbs::MatX<4, 4, double> T06 = arm.tr(q, 0, 6);       // 完整链
 const rbs::MatX<4, 4, double> T03 = arm.tr(q, 0, 3);       // 前 3 关节子链，不写缓存
 std::cout << T03.block<3, 1>(0, 3).transpose() << " mm\n";
@@ -1648,10 +1640,10 @@ try {
 | 接口 | 头文件 | 一句话说明 |
 | --- | --- | --- |
 | `AngleUnit` | `robotype.h` | 角度单位枚举 `DEG`/`RAD` |
-| `ChainTopology` | `robotype.h` | 链拓扑枚举 `SERIAL`/`CLOSED`（后者预留） |
+| `ChainTopo` | `robotype.h` | 链拓扑枚举 `SERIAL`/`CLOSED`（后者预留） |
 | `DYNAMIC` | `robotype.h` | 动态维数标记 `-1` |
-| `CPt` | `robotype.h` | 6 维笛卡尔位姿向量别名 |
-| `JPt<N>` | `robotype.h` | N 维关节向量别名 |
+| `PoseVec` | `robotype.h` | 6 维笛卡尔位姿向量别名 |
+| `JointVec<N>` | `robotype.h` | N 维关节向量别名 |
 | `VecX<N,T>` | `robotype.h` | 通用向量别名 |
 | `MatX<R,C,T>` | `robotype.h` | 通用矩阵别名 |
 | `kPi<T>` | `robomath.hpp` | 库内 π 常量 |
@@ -1699,7 +1691,6 @@ try {
 | `robospace/robokinematic.hpp` | `kinematic_impl` 的定义与内部工具 |
 | `robospace/robotensor.hpp` | `kron`、`vecmat` |
 | `robospace/robodynamic.hpp` | 动力学占位（未实现） |
-| `robospace/robointerp.hpp` | 插值占位（未实现） |
 | `robospace/robospace.h` | 聚合 include |
 
 ---

@@ -394,7 +394,7 @@ TEST(StandardDhConversion, PrismaticJointRobotNeedsToolBias)
 
     // the modified chain reproduces the standard DH chain as a full pose as well
     rbs::VecX<4, double> q = { 30.0, -40.0, 120.0, 25.0 };
-    const rbs::CPt<double> pose = chain.fk(q);
+    const rbs::PoseVec<double> pose = chain.fk(q);
     const Mat4 T = rbs::trvec2tform<double, AngleUnit::DEG>(pose);
     double worst_pose = 0.0;
     Eigen::VectorXd qr(4);

@@ -291,12 +291,13 @@ struct StandardDhLink {
 };
 
 template<typename FP = double, AngleUnit UNIT = AngleUnit::DEG>
-std::vector<RoboLink<FP, UNIT>> form_sdh(
+auto form_sdh(
         const std::vector<StandardDhLink<FP>> &sdh,
         const std::vector<JointType> &types,
         const std::vector<VecX<2, FP>> &qlim,
         MatX<4, 4, FP> *base_bias = nullptr,
-        MatX<4, 4, FP> *tool_bias = nullptr);
+        MatX<4, 4, FP> *tool_bias = nullptr)
+        -> std::vector<RoboLink<FP, UNIT>>;
 ```
 
 - 三个输入数组长度必须一致且非空，否则抛 `std::invalid_argument`；非法限位由 `RoboLink` 构造函数抛出同样的异常；
@@ -325,7 +326,7 @@ rbs::RoboChain<6, 6, double, rbs::AngleUnit::DEG> chain("puma560", links);
 
 rbs::VecX<6, double> q = { 30.0, -40.0, 50.0, -30.0, 60.0, 20.0 };
 Eigen::Matrix4d T_stdh = base_bias * chain.tr(q) * tool_bias;  // 与标准 DH 定义完全一致
-rbs::CPt<double> pose = chain.fk(q);                           // 改进 DH 模型的末端位姿
+rbs::PoseVec<double> pose = chain.fk(q);                           // 改进 DH 模型的末端位姿
 ```
 
 ### 6.3 例程

@@ -17,7 +17,7 @@ robospace/
 ├── README.md                本文件
 ├── CMakeLists.txt           顶层构建脚本（可选 demo 示例 + 测试开关）
 ├── robospace/               运动学库本体（头文件库）
-│   ├── robotype.h           基础类型与别名：AngleUnit、CPt/JPt/VecX/MatX、DYNAMIC
+│   ├── robotype.h           基础类型与别名：AngleUnit、PoseVec/JointVec/VecX/MatX、DYNAMIC
 │   ├── robomath.hpp         数学工具：角度换算、欧拉角/旋转矩阵/四元数/齐次变换互转、秩、伪逆
 │   ├── robolink.hpp         单连杆模型：关节类型、改进 DH 参数、关节状态与限位
 │   ├── robochain.hpp        核心：机器人定义（MDH 连杆与关节、限位、关节状态、拓扑、变换缓存）
@@ -26,7 +26,6 @@ robospace/
 │   │                        （默认实现，可整体替换，见 §2.2）
 │   ├── robodynamic.hpp      动力学与逆动力学（占位，接口规划见文件头）
 │   ├── robotensor.hpp       张量工具：Kronecker 积、AX = YB 约束矩阵（手眼标定用）
-│   ├── robointerp.hpp       轨迹插值占位（预留，尚未实现）
 │   └── robospace.h          聚合头文件：只 include 各模块，不实现任何功能
 ├── test/                    单元测试（GoogleTest + GoogleMock）
 │   ├── CMakeLists.txt       测试与覆盖率构建脚本
@@ -74,7 +73,7 @@ robospace/
 
 | 模块 | 职责 | 关键接口 |
 | --- | --- | --- |
-| `robotype.h` | 类型基础设施 | `AngleUnit{DEG,RAD}`、`CPt<FP>`、`JPt<N,FP>`、`VecX<N,FP>`、`MatX<R,C,FP>` |
+| `robotype.h` | 类型基础设施 | `AngleUnit{DEG,RAD}`、`PoseVec<FP>`、`JointVec<N,FP>`、`VecX<N,FP>`、`MatX<R,C,FP>` |
 | `robomath.hpp` | 位姿表示与线性代数 | `deg2rad`/`rad2deg`、`eul2rot`/`rot2eul`、`quat2rot`/`rot2quat`、`eul2quat`/`quat2eul`、`tform2trvec`/`trvec2tform`、`itform`、`rank`、`pinv` |
 | `robolink.hpp` | 单连杆建模 + **标准 DH 转换** | `RoboLink<FP,UNIT>`：DH 恒定量（`alpha/a/d/theta`）、关节偏移（`offset`）、限位（`qlim`）、状态（`q`）、类型（`jtype`） |
 | `robochain.hpp` | **核心层**：机器人定义 + 算法接口 | `RoboChain<TASK_DIM,LINK_NUM,FP,UNIT>`：`create`/`initialized`/`name`/`links`/`joints`/`offsets`/`topology`/`tr()` 变换缓存，虚接口 `tr`/`fk`/`jacob`/`pinvjacob`/`ik`，`RoboSpace` 占位类型 |
@@ -273,7 +272,7 @@ rbs::RoboChain<6, 7, double, rbs::AngleUnit::DEG> robot("arm7", links);
 
 rbs::VecX<7, double> q = { 15.0, -25.0, 40.0, -10.0, 60.0, 35.0, -5.0 };
 
-rbs::CPt<double> pose = robot.fk(q, /*settr=*/true);   // [x, y, z, rx, ry, rz]
+rbs::PoseVec<double> pose = robot.fk(q, /*settr=*/true);   // [x, y, z, rx, ry, rz]
 std::cout << "位姿: " << pose.transpose() << std::endl;
 std::cout << "变换矩阵:\n" << robot.tr() << std::endl;  // fk(q,true) 缓存的 T(0,n)
 ```
@@ -293,7 +292,7 @@ rbs::VecX<6, double> twist = J * qd;   // [线速度 mm/s ; 角速度 rad/s]
 ### 5.3 逆运动学
 
 ```cpp
-rbs::CPt<double> target = robot.fk(q);
+rbs::PoseVec<double> target = robot.fk(q);
 rbs::VecX<7, double> q0 = rbs::VecX<7, double>::Zero();
 
 // 收敛容差作用于 [位置(mm); 姿态(rad)] 误差向量的二范数
@@ -420,7 +419,7 @@ std::vector<rbs::RoboLink<double>> links3 = {
 rbs::RoboChain<3, 3, double, rbs::AngleUnit::DEG> arm3("arm3", links3);
 
 rbs::VecX<3, double> q = { 20.0, -30.0, 45.0 };
-rbs::CPt<double> pose = arm3.fk(q);      // 仍是完整 6 维位姿
+rbs::PoseVec<double> pose = arm3.fk(q);      // 仍是完整 6 维位姿
 auto J3 = arm3.jacob(q);                 // 3 x 3，只含线速度行（单位 mm/rad）
 auto T3 = arm3.tr(q);                    // 齐次变换矩阵
 
@@ -556,7 +555,7 @@ cmake --build build --target cov-report           # 生成 build/coverage.txt
    `jacob()`/`ik()` 按任务维数工作；关节数 `LINK_NUM` 可大于 `TASK_DIM` 以支持冗余机器人。
    任意任务子空间（如平面位姿 `[x,y,φ]`）尚不支持。
 2. **仅支持串联开链**：不包含闭链、并联机构、浮动基座与关节弹性。
-   闭链是**独立的模型族**，库中已通过 `ChainTopology`（`SERIAL` / 预留的 `CLOSED`）与
+   闭链是**独立的模型族**，库中已通过 `ChainTopo`（`SERIAL` / 预留的 `CLOSED`）与
    `robochain.hpp` 末尾的接口预留做出区分，以保证后续加入闭链类时不会与现有 API 冲突；
    闭链的 FK/IK 本身尚未实现。
 3. **逆运动学为局部数值解法**：收敛性依赖初值，可能落入局部极小或在大姿态误差下
@@ -571,12 +570,11 @@ cmake --build build --target cov-report           # 生成 build/coverage.txt
 6. **无动力学**：不含质量、惯量、重力、摩擦与力矩计算。`robodynamic.hpp` 目前只是占位
    头文件（其中写明了规划中的 `RoboDynamics` 接口与算法），动力学与逆动力学尚未实现，
    因此本库当前只做运动学。
-7. **`robointerp.hpp` 为占位**：轨迹插值（关节空间/笛卡尔空间规划）尚未实现。
-8. **关节状态按弧度存储、按 `UNIT` 呈现**：`deg → rad → deg` 往返存在约 2 ULP 误差
+7. **关节状态按弧度存储、按 `UNIT` 呈现**：`deg → rad → deg` 往返存在约 2 ULP 误差
    （例如 `15°` 读回 `14.999999999999998°`）。因此比较状态时请用 `≥1e-12` 的容差，
    不要用逐位相等（`isApprox(x, 0.0)`）；`ik(..., setj=true)` 回写的关节量同理。
-9. **`robotype.h` 中 `DYNAMIC` 为 `int` 常量**，与 `Eigen::Dynamic` 取值一致但不建议混用。
-10. **`vecmat` 的列数约定**：以 `B.cols()` 作为观测列数 `q`，非方阵情形要求
+8. **`robotype.h` 中 `DYNAMIC` 为 `int` 常量**，与 `Eigen::Dynamic` 取值一致但不建议混用。
+9. **`vecmat` 的列数约定**：以 `B.cols()` 作为观测列数 `q`，非方阵情形要求
    `A`（m×n）、`B`（p×q）满足 `A X = Y B` 的一致性维数。
 
 ## 9. 后续规划
@@ -588,7 +586,7 @@ cmake --build build --target cov-report           # 生成 build/coverage.txt
 3. 逆运动学增强：零空间投影（次级代价优化）、随机重启与多初值求解、
    解析解与数值解混合（针对常见 6R 构型）。
 4. 轨迹规划：关节空间插值（梯形/S 曲线）、笛卡尔直线与圆弧插补，
-   填充 `robointerp.hpp`。
+   新增独立模块承载。
 5. 动力学与逆动力学：在 `robodynamic.hpp` 中实现递归牛顿-欧拉（RNEA）、
    复合刚体算法（CRBA）、正动力学与辨识回归矩阵，并补充质量/惯量/摩擦模型。
 6. 标定能力完善：基于 `vecmat` 的 `AX = YB` 手眼标定求解流程封装。
