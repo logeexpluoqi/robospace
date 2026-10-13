@@ -116,23 +116,28 @@ namespace demo {
          * the demo paths large - while the path table only has to name two angles. Use @ref by /
          * @ref to first if the radius should change.
          *
-         * Discretised into `count` points of `steps` samples each; the tool yaw follows the arc with
-         * a total of `drz` deg.
+         * Discretised into `count` points of `steps` samples each; the tool orientation follows the arc
+         * linearly: the yaw turns by a total of `drz` deg (set drz = sweep to make the tool YAW FOLLOW
+         * the arc), the roll by `drx` and the pitch by `dry`, both composed on the LEFT of the current
+         * orientation like every other leg (see PathPoint). Those three offsets are what lets a path
+         * show a real CHANGE of tool orientation - a pure arc of positions would leave the wrist rigid.
          */
         PathBuilder &arc(const double dz_delta, const double sweep, const int count, const int steps,
-                         const double drz = 0.0)
+                         const double drz = 0.0, const double drx = 0.0, const double dry = 0.0)
         {
             const double r = std::hypot(x_, y_);
             const double a0 = std::atan2(y_, x_);
             for(int k = 1; k <= count; ++k) {
                 const double s = static_cast<double>(k) / static_cast<double>(count);
                 const double a = a0 + s * sweep * rbs::kPi<double> / 180.0;
-                path_.push_back({ r * std::cos(a), r * std::sin(a), z_ + dz_delta * s, rx_, ry_,
-                                  rz_ + drz * s, LegKind::ARC, steps });
+                path_.push_back({ r * std::cos(a), r * std::sin(a), z_ + dz_delta * s, rx_ + drx * s,
+                                  ry_ + dry * s, rz_ + drz * s, LegKind::ARC, steps });
             }
             x_ = path_.back().x;
             y_ = path_.back().y;
             z_ = path_.back().z;
+            rx_ = path_.back().drx;
+            ry_ = path_.back().dry;
             rz_ = path_.back().drz;
             return *this;
         }
@@ -386,72 +391,99 @@ namespace demo {
      * leg is verified to be reachable - `test/real_robot_test.cpp` re-runs all of them through ik()
      * and fails if a leg stops converging, so a path can never silently drift out of the workspace.
      * The `arc` legs swing the whole arm about the base axis, which is what makes the travels long
-     * (1.8 ~ 2.7 m per robot, versus the ~0.1 m of the first version of this demo).
+     * (now 2.0 ~ 5.8 m per robot, versus the ~0.1 m of the first version of this demo). Each path also
+     * varies the TOOL ORIENTATION - the `arc` legs sweep drx/dry/drz (see PathBuilder::arc) and the
+     * straight legs carry explicit orientation offsets - so the rendered tool frame turns and tilts
+     * over the motion instead of translating rigidly. The two POSITION-task models (the SCARA and the
+     * cartesian gantry, TASK_DIM = 3) have no Cartesian orientation in their path at all, so their tool
+     * frame stays fixed - which is also what the library computes.
      */
 
-    /// UR5: dive in low, swing 150 deg about the base axis HOLDING the tool orientation, then rise
-    /// and finish with a pitch / yaw change of the wrist. |p| stays in 710 .. 730 mm (reach 850).
+    /// UR5: dive in low, then ONE continuous helical sweep that turns 205 deg about the base axis
+    /// while rising, reverses 175 deg, and finally retracts inward. The tool YAW FOLLOWS the azimuth
+    /// over the whole sweep and the tool PITCH swings out and back (+-60 deg) on top of it, so the
+    /// rendered coordinate frame of the tool visibly turns and tilts - not just translates.
+    /// The two long arcs are equal and opposite, so the tour reads as one clean loop, not a zig-zag;
+    /// the middle 30 deg arc simply carries the sweep past the start azimuth instead of stopping short.
+    /// |p| stays in 700 .. 810 mm (reach 850 mm); all joints are +-360 deg, so no orientation is barred.
     inline Path ur5_path()
     {
         PathBuilder b;
-        b.to(-560.0, -420.0, 120.0, 40)                     // 伸向前下方（r = 700 mm）
-         .arc(60.0, 150.0, 26, 5)                           // 绕基座轴回转 150 deg，上升 60 mm
-         .to(-380.0, -300.0, 520.0, 36, -20.0, 0.0, 90.0)   // 抬起 400 mm + 俯仰 -20 + 手腕 +90
-         .to(-300.0, -180.0, 640.0, 30, 10.0, 25.0, 150.0); // 继续抬起并改变姿态
+        b.to(-620.0, -450.0, 150.0, 38)                    // 伸向前下方（r = 766 mm，方位角 -144 deg）
+         .arc(170.0, 175.0, 40, 5, 175.0, -60.0, 0.0)      // 绕基座回转 175 deg（工具偏航随方位角），螺旋上升 170 mm，俯仰 -60 deg
+         .arc(40.0, 30.0, 14, 5, 30.0, 60.0, 0.0)          // 继续回转 30 deg，上升 40 mm，俯仰回抬 +60 deg
+         .arc(-170.0, -175.0, 40, 5, -175.0, -40.0, 0.0)    // 反向回转 175 deg（工具随动），下降 170 mm，俯仰 -40 deg
+         .to(-330.0, -200.0, 700.0, 34, 40.0, 0.0, -5.0);   // 内收并抬升（r = 386 mm），末段工具滚转 +40 deg
         return b.path();
     }
 
-    /// KUKA LBR iiwa 7 R800: the base swing is kept at 140 deg so joint A1 (±170 deg) keeps 30 deg of
-    /// margin, and the tool YAW FOLLOWS THE AZIMUTH of its position (drz = azimuth, the initial azimuth
-    /// is 0 deg here). That is the natural "carry the tool around" motion: the wrist keeps the
-    /// configuration it starts in instead of absorbing the whole swing, which matters because A2/A4/A6
-    /// are only +-120 deg - with a fully fixed orientation A6 is pinned on its limit at 100 % and the
-    /// path stops being trackable.
+    /// KUKA LBR iiwa 7 R800: swings 150 deg OUT and 150 deg BACK about the base axis (equal and
+    /// opposite, so the tour reads as one clean loop) with the tool YAW FOLLOWING THE AZIMUTH of its
+    /// position (drz = azimuth). Following the azimuth keeps the wrist in its starting configuration
+    /// instead of absorbing the whole swing, which matters because A2/A4/A6 are only +-120 deg - with a
+    /// fully fixed orientation A6 pins on its limit and the path stops being trackable. A1 (±170 deg)
+    /// keeps 20 deg of margin at the 150 deg swing. The tool PITCH additionally dips -35 deg and comes
+    /// back +55 deg across the two arcs, so the tool frame visibly tilts as well as turns. It ends with
+    /// a straight high retract at the start azimuth.
     inline Path iiwa7_path()
     {
         PathBuilder b;
-        b.to(560.0, -190.0, 320.0, 40, 0.0, 0.0, -18.7)    // r = 591 mm，方位角 -18.7 deg
-         .arc(80.0, 140.0, 28, 5, 140.0)                   // 回转 140 deg，上升 80 mm，工具随动
-         .to(430.0, 300.0, 560.0, 36, 0.0, -20.0, 34.9)     // 抬起 + 俯仰，方位角 34.9 deg
-         .to(300.0, 210.0, 780.0, 30, 15.0, -10.0, 35.0);   // 高位收臂 + 姿态变化
+        b.to(580.0, -215.0, 340.0, 38, 0.0, -20.0, -20.3)  // r = 619 mm，方位角 -20.3 deg
+         .arc(140.0, 150.0, 36, 5, 150.0, 0.0, -35.0)      // 回转 150 deg（工具偏航随方位角），上升 140 mm，俯仰 -35 deg
+         .arc(-140.0, -150.0, 36, 5, -150.0, 0.0, 55.0)    // 反向回转 150 deg（工具随动），俯仰回抬 +55 deg
+         .to(320.0, -120.0, 700.0, 34, 0.0, 0.0, -20.0);   // 高位收臂（r = 342 mm）
         return b.path();
     }
 
     /// PUMA 560: the most constrained of the seven models - reach ~900 mm and a J1 of only +-160 deg,
-    /// so the swing is 150 deg (leaving 12 % of J1) and the tool yaw follows the azimuth of its position
-    /// (drz = azimuth - (-152.7 deg), the initial azimuth) instead of holding a fixed orientation:
-    /// with a fixed orientation the wrist joints saturate, and with a swing beyond ~160 deg the tool
-    /// leaves J1's reachable band altogether. The arm also stays below 84 % of its reach throughout.
+    /// so the swing stays at 150 deg (leaving 12 % of J1) and the tool yaw follows the azimuth of its
+    /// position (drz = azimuth - (-152.7 deg), the initial azimuth) instead of holding a fixed
+    /// orientation: with a fixed orientation the wrist joints saturate, and with a swing beyond
+    /// ~160 deg the tool leaves J1's reachable band altogether. The tool PITCH additionally dips
+    /// -22 deg and comes back +18/-15/+8 deg over the three recovery legs, so the tool frame visibly
+    /// tilts; every target stays at or below 84 % of the arm's reach, and even the tool-compensated
+    /// variant (which distributes the joints differently) keeps every joint off its limit.
     inline Path puma560_path()
     {
         PathBuilder b;
         b.to(-300.0, -200.0, 480.0, 40, 0.0, 0.0, 6.4)     // 下沉到 r = 361 mm（|p| 820 -> 608 mm）
-         .arc(120.0, -150.0, 30, 5, -150.0)                // 回转 150 deg 并螺旋上升 120 mm，工具随动
-         .to(150.0, 480.0, 640.0, 34, 0.0, 0.0, -134.7)    // 沿径向外伸并抬高（方位角 72.6）
-         .to(60.0, 380.0, 440.0, 28, 0.0, -12.0, -126.3);  // 回撤 + 俯仰 + 转腕（方位角 81.0）
+         .arc(125.0, -150.0, 30, 5, -150.0, 0.0, -22.0)    // 回转 150 deg 并螺旋上升 125 mm，工具随方位角偏航 ± 俯仰 -22 deg
+         .to(150.0, 480.0, 640.0, 34, 0.0, 18.0, -134.7)   // 沿径向外伸并抬高（方位角 72.6 deg），俯仰回抬 +18 deg
+         .to(60.0, 380.0, 440.0, 28, 0.0, -15.0, -126.3)   // 回撤 + 俯仰 -15 deg + 转腕（方位角 81.0 deg）
+         .to(20.0, 500.0, 560.0, 32, 0.0, 8.0, -119.6);    // 越到左前方并抬高，俯仰 +8 deg（方位角 87.7 deg）
         return b.path();
     }
 
     /// AdeptOne SCARA: the largest planar path of the seven models. It starts at the fully-extended
     /// zero position (752 mm from the base axis of an 800 mm reach), so the first leg pulls IN to
-    /// r = 475 mm, and then the two arc legs swing +160 deg and -180 deg about the base axis - 3.4 m of
-    /// TCP travel. The swing is asymmetric on purpose: J1 is limited to +-132 deg and at this radius
-    /// the reachable azimuth band of the elbow branch is one-sided, so the outward swing has to go the
-    /// way that keeps J1 inside its range. The Z axis (stroke 0..200 mm = tool height 477..677 mm)
-    /// stays between 17 % and 78 % of its stroke, so the path never rides the end stops.
+    /// r = 475 mm, then the two arc legs swing +160 deg and -180 deg about the base axis, and a radial
+    /// out-and-in pair widens the tour - ~3.9 m of TCP travel. The swing is asymmetric on purpose: J1 is
+    /// limited to +-132 deg and at this radius the reachable azimuth band of the elbow branch is
+    /// one-sided, so the outward swing has to go the way that keeps J1 inside its range. The Z axis
+    /// (stroke 0..200 mm = tool height 477..677 mm) stays between 21 % and 82 % of its stroke, so the
+    /// path never rides the end stops.
+    ///
+    /// NOTE on orientation: this is a POSITION task (TASK_DIM = 3), so the path is a sequence of
+    /// positions only - drx/dry/drz would be discarded by waypoints(). J4 (the tool roll) has an
+    /// all-zero position Jacobian column, so the minimum-norm ik() leaves it at its initial value and
+    /// the rendered tool frame therefore does NOT turn: the SCARA has a rotational degree of freedom
+    /// but no Cartesian-orientation task to exercise it, and fabricating tool rotation here would break
+    /// the contract that the picture is exactly what the library computed.
     inline Path adeptone_path()
     {
         PathBuilder b;
         b.to(450.0, -153.8, 600.0, 40)                     // 内收到 r = 475 mm
          .arc(40.0, 160.0, 32, 5)                          // 绕基座轴正向回转 160 deg，上升 40 mm
          .arc(20.0, -180.0, 36, 5)                         // 反向回转 180 deg，再上升 20 mm
-         .by(0.0, 0.0, -140.0, 26);                        // 下降到最低位（Z 行程用到 78 %）
+         .to(590.0, -190.0, 640.0, 34)                     // 沿径向外伸到 r = 620 mm（z = 640）
+         .to(380.0, -115.0, 550.0, 30)                     // 收回到 r = 397 mm（z = 550）
+         .by(0.0, 0.0, -30.0, 26);                         // 下降到 z = 520 mm（与原路径同一地板）
         return b.path();
     }
 
-    /// Three-axis gantry: a rectangular tour plus a diagonal leg inside the advertised strokes
-    /// (X 0..1000, Y 0..700, Z 0..200 mm). 2.4 m of travel, all of it prismatic, so every waypoint is
-    /// solved in closed form - the strokes themselves are the only limits (all kept below 90 %).
+    /// Three-axis gantry: two rectangular tours plus diagonal legs inside the advertised strokes
+    /// (X 0..1000, Y 0..700, Z 0..200 mm). ~5.2 m of travel, all of it prismatic, so every waypoint
+    /// is solved in closed form - the strokes themselves are the only limits (all kept below 90 %).
     inline Path cartesian3_path()
     {
         PathBuilder b;
@@ -459,7 +491,11 @@ namespace demo {
          .to(200.0, 600.0, 70.0, 40)     // X 反向 700 mm
          .to(200.0, 110.0, 180.0, 40)    // Y 反向 490 mm + Z 抬到高位
          .to(900.0, 110.0, 180.0, 40)    // X 再次 700 mm
-         .to(900.0, 400.0, 110.0, 30);   // 对角线回中
+         .to(900.0, 620.0, 120.0, 40)    // 折返：X 不动，Y +510 mm，Z 降
+         .to(150.0, 620.0, 180.0, 40)    // X 再反向 750 mm
+         .to(150.0, 60.0, 60.0, 40)      // Y 反向 560 mm，Z 到最低
+         .to(950.0, 60.0, 90.0, 36)      // X 正向 800 mm
+         .to(500.0, 350.0, 150.0, 30);   // 对角线回中
         return b.path();
     }
 
@@ -476,8 +512,8 @@ namespace demo {
             "zero pose |p| = 839.4 mm vs the published 850 mm reach (1.3 %); identical row by row to "
             "the official Universal_Robots_ROS2_Description URDF (BSD-3-Clause)",
             "point_to_point",
-            "大范围立体路径（TCP 行程约 3.4 m）：前下方伸入 -> 绕基座轴回转 150°（工具保持姿态）-> "
-            "抬起 400 mm 并俯仰/转腕 -> 高位继续抬起 120 mm 并改变姿态",
+            "大范围立体路径（TCP 行程约 5.8 m）：前下方伸入 -> 绕基座轴回转 175°（工具偏航随方位角、俯仰 -60°）"
+            "-> 继续回转 30°（俯仰回抬）-> 反向回转 175°（工具随动）-> 内收抬升并滚转手腕 +40°",
             { 20.0, -70.0, 100.0, -120.0, -90.0, 0.0 },
             ur5_path(),
         };
@@ -495,8 +531,8 @@ namespace demo {
             "zero pose flange at exactly (0, 0, 1266) mm = KUKA's published dimension A; d3 + d5 = "
             "800 mm; limits and offsets confirmed by the iiwa_stack URDF (BSD-2-Clause)",
             "point_to_point",
-            "冗余臂大范围路径（TCP 行程约 2.8 m）：前下方伸入 -> 绕基座轴回转 140° -> 抬起 240 mm 并"
-            "俯仰 -> 高位收臂到 780 mm 并改变姿态（7 关节冗余解由库的数值 IK 逐点给出）",
+            "冗余臂大范围路径（TCP 行程约 4.0 m）：前下方伸入 -> 绕基座轴回转 150°（工具偏航随方位角、俯仰 -35°）"
+            "-> 反向回转 150°（工具随动、俯仰 +55°）-> 高位收臂（7 关节冗余解由库的数值 IK 逐点给出）",
             { 0.0, 60.0, 0.0, -60.0, 0.0, 60.0, 0.0 },
             iiwa7_path(),
         };
@@ -531,8 +567,9 @@ namespace demo {
             "Peter Corke Robotics Toolbox mdl_puma560; MathWorks DH parameter documentation",
             "zero pose wrist centre (452.1, -150.05, 431.8) mm; q = {0,45,-90,0,45,0} reaches 876.8 mm",
             "point_to_point",
-            "PUMA560 大范围路径（TCP 行程约 1.6 m）：下沉到 |p| = 608 mm -> 绕基座轴反向回转 150°（工具"
-            "偏航随方位角一起转）并螺旋上升 120 mm -> 沿径向外伸抬高 -> 回撤 + 俯仰 + 转腕",
+            "PUMA560 大范围路径（TCP 行程约 1.9 m）：下沉到 |p| = 608 mm -> 绕基座轴反向回转 150°（工具偏航随"
+            "方位角、俯仰 -22°）并螺旋上升 125 mm -> 沿径向外伸抬高（俯仰 +18°）-> 回撤 + 转腕（俯仰 -15°）-> "
+            "越到左前方并抬高（俯仰 +8°）",
             { 0.0, 90.0, -45.0, 0.0, 45.0, 0.0 },
             puma560_path(),
         };
@@ -549,7 +586,7 @@ namespace demo {
             "PUMA 560 table as above; the tool row is a modelling choice, NOT a factory figure",
             "the locked link reproduces the standard DH tool bias: T(0,7) == T(0,6) * Rx(20 deg) * Dx(30 mm)",
             "point_to_point",
-            "带偏置工具的 PUMA560：与 puma560 相同的 1.6 m 大范围路径，末端点带 30 mm / 20° 工具偏置",
+            "带偏置工具的 PUMA560：与 puma560 相同的 1.9 m 大范围路径，末端点带 30 mm / 20° 工具偏置",
             { 0.0, 90.0, -45.0, 0.0, 45.0, 0.0, 0.0 },
             puma560_path(),
         };
@@ -566,8 +603,9 @@ namespace demo {
             "Universitaet Hamburg TAMS \"Introduction to Robotics\" Assignment 2 (AdeptOne drawing)",
             "zero position tool point 800 mm from the base axis = a1 + a2 = 425 + 375 mm",
             "point_to_point",
-            "SCARA 大范围平面路径（约 3.4 m，七个机型里最长）：内收到 r = 475 mm -> 绕基座轴 "
-            "+160° 与 -180° 双向回转（Z 轴同步升降）-> 下降 140 mm",
+            "SCARA 大范围平面路径（约 3.9 m）：内收到 r = 475 mm -> 绕基座轴 +160° 与 -180° 双向回转"
+            "（Z 轴同步升降）-> 径向外伸到 r = 620 mm 再收回到 r = 397 mm -> 下降归位"
+            "（位置任务，无姿态自由度参与：J4 位置列恒为 0，工具坐标系不转动）",
             { 0.0, -40.0, 150.0, 0.0 },
             adeptone_path(),
         };
@@ -584,8 +622,8 @@ namespace demo {
             "Yamaha XY-X / MXYx three-axis gantry catalogue (X 1000 mm, Y 700 mm, Z 200 mm travel)",
             "J is the constant permutation matrix [[0,0,1],[0,1,0],[1,0,0]], rank 3, J^T J = I",
             "point_to_point",
-            "直角坐标机器人全行程巡游（TCP 行程约 2.4 m）：X 700 mm、Y 490 mm、Z 110 mm 的矩形 + "
-            "对角线路径，全部落在厂商公布的行程内",
+            "直角坐标机器人全行程巡游（TCP 行程约 5.2 m，七个机型里最长）：两圈矩形巡回 + 对角线，"
+            "全部落在厂商公布的行程内",
             { 150.0, 500.0, 800.0 },
             cartesian3_path(),
         };

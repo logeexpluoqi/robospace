@@ -19,12 +19,15 @@
 
   几何        : 连杆用 MuJoCo 原生图元（capsule / sphere / cylinder / box）表达，不含网格
                 资产，因此单文件只有几 KB、加载与渲染的内存开销可以忽略。
+  配色        : 连杆 link 橙色、关节 joint 深蓝（关节轴处的圆柱壳体）、底座 base 灰蓝、
+                导轨 rail / 滑块 carriage 银灰；渲染时末端工具坐标系另以红/绿/蓝三轴坐标系高亮。
   关节        : j1 .. jn；末端工具坐标系 T(0,n) 为 body "ee" 上的 site "ee"。
 -->
 <mujoco model="robospace_iiwa3">
   <compiler angle="radian" autolimits="true"/>
   <asset>
     <material name="link" rgba="0.90 0.42 0.16 1"/>
+    <material name="joint" rgba="0.20 0.35 0.55 1"/>
     <material name="base" rgba="0.35 0.37 0.42 1"/>
     <material name="rail" rgba="0.55 0.58 0.62 1"/>
     <material name="carriage" rgba="0.80 0.82 0.86 1"/>
@@ -34,12 +37,15 @@
       <geom name="base_plate" type="cylinder" fromto="0 0 0 0 0 40" size="48" material="base" contype="0" conaffinity="0"/>
       <body name="L1" pos="0 0 0" quat="1 0 0 0">
         <joint name="j1" type="hinge" axis="0 0 1" range="-2.96705972839 2.96705972839" limited="true"/>
+        <geom name="joint1" type="cylinder" fromto="0 0 -22 0 0 22" size="28" material="joint" contype="0" conaffinity="0"/>
         <geom name="limb1" type="capsule" fromto="0 0 0 0 0 340" size="20" material="link" contype="0" conaffinity="0"/>
         <body name="L2" pos="0 0 340" quat="0.7071067812 -0.7071067812 0 0">
           <joint name="j2" type="hinge" axis="0 0 1" range="-2.09439510239 2.09439510239" limited="true"/>
+          <geom name="joint2" type="cylinder" fromto="0 0 -22 0 0 22" size="28" material="joint" contype="0" conaffinity="0"/>
           <geom name="hub2" type="sphere" pos="0 0 0" size="23" material="link" contype="0" conaffinity="0"/>
           <body name="L3" pos="0 0 0" quat="0.7071067812 0.7071067812 0 0">
             <joint name="j3" type="hinge" axis="0 0 1" range="-2.96705972839 2.96705972839" limited="true"/>
+            <geom name="joint3" type="cylinder" fromto="0 0 -22 0 0 22" size="28" material="joint" contype="0" conaffinity="0"/>
             <geom name="limb3" type="capsule" fromto="0 0 0 0 0 400" size="20" material="link" contype="0" conaffinity="0"/>
             <body name="ee" pos="0 0 400" quat="1 0 0 0">
               <!-- TCP (robospace T(0, n)): ee -->

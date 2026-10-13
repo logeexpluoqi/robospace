@@ -19,9 +19,11 @@ The script is the Python half of the MuJoCo demo:
          + the trailing Dz(d_i) as the placement of the NEXT body
      so that the MuJoCo end frame equals robospace's T(0, n) exactly;
   3. it splices that robot description into a render scene (sky, floor, lights, the green INITIAL
-     pose marker, the red end-of-path marker, the white path corners and the pale trace of the TCP
-     the library computed), and injects a highlighted yellow dot ON the tool frame - the TCP - so
-     the description file itself stays a plain, reusable robot model;
+     pose box, the red end-of-path box, the white path corners and the pale trace of the TCP the
+     library computed), and injects a highlighted tool FRAME ON the `ee` site - a yellow hub with a
+     red/green/blue x/y/z triad that turns with the tool, so the TCP is not merely located but
+     ORIENTED, and a few sparse copies of it along the trace show how the frame evolves - so the
+     description file itself stays a plain, reusable robot model;
   4. it cross-validates MuJoCo forward kinematics against the library's `fk_pose` for every
      sample and reports the maximum position / orientation error;
   5. it renders the trajectory offscreen to <out-dir>/<robot>.gif (+ poster png), or - with
@@ -267,6 +269,22 @@ def build_tree(robot):
                 f"driven to its one constant value and never moves"
             )
         body.joints.append(joint)
+
+        # the JOINT itself, in its own colour: a housing on the hinge axis - the body's local z
+        # through its origin IS the axis the joint turns about. It is drawn LARGER than the limb
+        # capsule (1.4x its radius) so it protrudes as a knuckle; at the limb radius it would sit
+        # entirely inside the limb and a joint would be indistinguishable from it.
+        if lk["type"] == "revolute":
+            body.geoms.append({
+                "name": f"joint{i + 1}",
+                "type": "cylinder",
+                "fromto": "0 0 %.6g 0 0 %.6g" % (-radius * 1.1, radius * 1.1),
+                "size": "%.6g" % (radius * 1.4),
+                "material": "joint",
+                "contype": "0",
+                "conaffinity": "0",
+            })
+
         if lk["type"] == "prismatic":
             # a prismatic joint needs a visible rail: draw it in the PARENT frame so it does
             # not move with the slider. In the parent frame the joint axis is Q_i.rot * z and
@@ -377,13 +395,39 @@ def build_tree(robot):
 ROBOT_DIR = Path(__file__).resolve().parents[1] / "robot"
 
 #: materials a robot description defines for itself (the scene reuses them, so a link colour
-#: is defined exactly once, in the description file)
+#: is defined exactly once, in the description file). "link" is the moving limb, "joint" the joint
+#: housing on the hinge axis: a robot must never be a single flat colour, or a joint would read as
+#: just another part of the limb it happens to sit on.
 ROBOT_MATERIALS = [
     ("link", "0.90 0.42 0.16 1"),
+    ("joint", "0.20 0.35 0.55 1"),
     ("base", "0.35 0.37 0.42 1"),
     ("rail", "0.55 0.58 0.62 1"),
     ("carriage", "0.80 0.82 0.86 1"),
 ]
+
+#: vertical field of view of the render camera, in degrees. The camera distance needed to fit the
+#: whole swept volume is derived from it (see camera_distance): the scene <global> and both the
+#: offscreen and the interactive camera use this one value, so they can never disagree.
+FOVY_DEG = 45.0
+
+#: default free-camera orientation (azimuth / elevation, degrees) for every robot
+CAM_AZIMUTH = 130.0
+CAM_ELEVATION = -22.0
+
+#: head room added on top of the exact fit distance, so the robot never touches the image border
+CAM_MARGIN = 1.15
+
+
+def camera_distance(radius):
+    """Distance at which a bounding sphere of `radius` fits in the vertical FOV.
+
+    MuJoCo's ``fovy`` is the VERTICAL field of view: a sphere of radius R is fully inside the
+    frustum only from ``d = R / sin(fovy / 2)``. For fovy = 45 deg that is ~2.61 R, so the
+    previously used ``2.1 * R`` sat INSIDE the limit and cropped the arm - this is what made the
+    initial view look zoomed in. ``CAM_MARGIN`` adds a little head room.
+    """
+    return CAM_MARGIN * radius / math.sin(math.radians(FOVY_DEG) / 2.0)
 
 
 def link_radius(links):
@@ -421,6 +465,8 @@ def provenance_header(robot):
         "",
         "几何        : 连杆用 MuJoCo 原生图元（capsule / sphere / cylinder / box）表达，不含网格",
         "              资产，因此单文件只有几 KB、加载与渲染的内存开销可以忽略。",
+        "配色        : 连杆 link 橙色、关节 joint 深蓝（关节轴处的圆柱壳体）、底座 base 灰蓝、",
+        "              导轨 rail / 滑块 carriage 银灰；渲染时末端工具坐标系另以红/绿/蓝三轴坐标系高亮。",
         "关节        : j1 .. jn；末端工具坐标系 T(0,n) 为 body \"ee\" 上的 site \"ee\"。",
     ]
     return "<!--\n" + "\n".join(("  " + s).rstrip() for s in lines) + "\n-->"
@@ -461,7 +507,39 @@ def xml_inner(text, tag):
     return text[m.end():end].strip("\n")
 
 
-def build_scene_xml(robot, robot_xml, floor_z, markers=True, scene_radius=0.0):
+def is_hand_authored(robot_xml):
+    """True for a hand-authored description that carries meshes and must not be regenerated.
+
+    Files produced by --write-robots use MuJoCo primitives only and never contain a <mesh> asset or
+    a meshdir; anything that does is treated as hand-authored: the renderer uses it verbatim, and
+    --write-robots / --check-robots leave it alone, so an external model is never silently
+    overwritten by the generated one.
+    """
+    return ("<mesh " in robot_xml) or ("meshdir=" in robot_xml)
+
+
+def robot_meshdir(robot_xml, robot_file):
+    """Mesh directory of a description, absolutised so mesh paths survive splicing.
+
+    A mesh-based description points at its meshes through <compiler meshdir="...">, relative to the
+    description file. The renderer splices that description into a scene STRING compiled with
+    from_xml_string, where a relative meshdir would resolve against the current directory instead -
+    so the directory is resolved against the description file here and emitted as an absolute path.
+    Returns None when the description declares no meshdir.
+    """
+    m = re.search(r"<compiler\b[^>]*>", robot_xml)
+    if not m:
+        return None
+    md = re.search(r'meshdir="([^"]*)"', m.group(0))
+    if not md:
+        return None
+    p = Path(md.group(1))
+    if not p.is_absolute():
+        p = (Path(robot_file).parent / p).resolve()
+    return str(p)
+
+
+def build_scene_xml(robot, robot_xml, floor_z, markers=True, scene_radius=0.0, meshdir=None):
     """Splice a robot description into a render scene: sky, floor, light, TCP dot, pose markers.
 
     ``floor_z`` is None during the first (measuring) pass and ``markers`` is False then, so the
@@ -476,22 +554,26 @@ def build_scene_xml(robot, robot_xml, floor_z, markers=True, scene_radius=0.0):
     radius = link_radius(links)
     span = 3000.0
 
-    # marker sizes, relative to the SCENE (see the docstring). The TCP dot must also beat the link
-    # radius by a wide margin: the last limb capsule ends exactly at T(0, n), so a dot that is only
-    # slightly larger would be swallowed by the arm's own geometry.
+    # marker sizes, relative to the SCENE (see the docstring). They are deliberately SMALL: the TCP
+    # frame is the reference that rides the trace and the start/end markers just mark two poses, so
+    # none of them may dominate the picture. The TCP frame stays readable by its colour and shape even
+    # when it is smaller than the limb capsules.
     scene_radius = max(scene_radius, 1.0)
-    tcp_radius = max(5.0, 0.035 * scene_radius, 2.4 * radius)
-    r_marker = max(8.0, 0.030 * scene_radius)
-    r_dot = max(3.0, 0.012 * scene_radius)
-    r_via = max(4.0, 0.020 * scene_radius)
+    tcp_radius = max(3.0, 0.015 * scene_radius)
+    r_marker = max(5.0, 0.015 * scene_radius)
+    r_trace = max(1.2, 0.0045 * scene_radius)
+    r_via = max(3.0, 0.010 * scene_radius)
 
     xml = ['<mujoco model="robospace_scene_%s">' % name]
-    xml.append('  <compiler angle="radian" autolimits="true"/>')
+    compiler = '  <compiler angle="radian" autolimits="true"'
+    if meshdir:
+        compiler += ' meshdir="%s"' % meshdir
+    xml.append(compiler + '/>')
     xml.append('  <option gravity="0 0 -9.81" integrator="implicitfast"/>')
     xml.append('  <visual>')
     xml.append('    <headlight diffuse="0.7 0.7 0.7" ambient="0.35 0.35 0.35" specular="0 0 0"/>')
     xml.append('    <rgba haze="0.15 0.25 0.35 1"/>')
-    xml.append('    <global azimuth="140" elevation="-22" fovy="45"/>')
+    xml.append('    <global azimuth="140" elevation="-22" fovy="%.0f"/>' % FOVY_DEG)
     xml.append('  </visual>')
     xml.append('  <asset>')
     xml.append('    <texture type="skybox" builtin="gradient" rgb1="0.35 0.55 0.75" '
@@ -501,19 +583,23 @@ def build_scene_xml(robot, robot_xml, floor_z, markers=True, scene_radius=0.0):
                'width="300" height="300"/>')
     xml.append('    <material name="groundplane" texture="groundplane" texuniform="true" '
                'texrepeat="3 3" reflectance="0.15"/>')
-    # markers: green = INITIAL pose, red = END of the path, yellow = the TCP dot (it rides on the
-    # pale trace the library computed), white = the corners of the path
+    # markers: green = INITIAL pose, red = END of the path, yellow hub = the TCP, white = the corners
+    # of the path, pale blue = the trace ribbon; the coloured triad (x red / y green / z blue) is the
+    # TOOL FRAME, so every marker is told apart by SHAPE and colour, never by colour alone
     xml.append('    <material name="pose_init" rgba="0.15 0.85 0.30 1"/>')
     xml.append('    <material name="pose_target" rgba="0.95 0.20 0.20 1"/>')
     xml.append('    <material name="tcp" rgba="1.00 0.95 0.15 1"/>')
-    xml.append('    <material name="path_dot" rgba="0.85 0.88 1.00 0.55"/>')
-    xml.append('    <material name="via_dot" rgba="1.00 1.00 1.00 0.85"/>')
+    xml.append('    <material name="trace" rgba="0.70 0.83 1.00 1"/>')
+    xml.append('    <material name="via_dot" rgba="1.00 1.00 1.00 0.90"/>')
+    xml.append('    <material name="axis_x" rgba="0.95 0.22 0.22 1"/>')
+    xml.append('    <material name="axis_y" rgba="0.30 0.85 0.30 1"/>')
+    xml.append('    <material name="axis_z" rgba="0.30 0.50 0.98 1"/>')
     # the link/base/tool colours are defined by the ROBOT description itself
     xml.append(xml_inner(robot_xml, "asset"))
     xml.append('  </asset>')
     xml.append('  <worldbody>')
     xml.append('    <light pos="300 -500 900" dir="-0.3 0.5 -0.8" directional="true" '
-               'diffuse="0.9 0.9 0.9"/>')
+               'diffuse="0.9 0.9 0.9" castshadow="false"/>')
     if floor_z is not None:
         if -floor_z > 1.0:
             xml.append('    <geom name="pedestal" type="cylinder" fromto="0 0 %.6g 0 0 0" '
@@ -526,9 +612,9 @@ def build_scene_xml(robot, robot_xml, floor_z, markers=True, scene_radius=0.0):
     # ---- THE ROBOT, verbatim from demo/robot/<id>.xml
     world = xml_inner(robot_xml, "worldbody")
 
-    # ---- the TCP dot: a highlighted sphere ON the tool frame ----------------------------------
-    # The tool frame itself is the `ee` site of the robot description; the dot is injected here
-    # because its size has to follow the SCENE (a 3 m path would shrink a robot-sized dot to a
+    # ---- the TCP: a highlighted tool FRAME on the `ee` site -------------------------------------
+    # The tool frame itself is the `ee` site of the robot description; the triad is injected here
+    # because its size has to follow the SCENE (a 6 m path would shrink a robot-sized frame to a
     # couple of pixels), so the description file stays a plain robot model.
     if markers:
         tcp_tag = '<body name="ee"'
@@ -536,9 +622,22 @@ def build_scene_xml(robot, robot_xml, floor_z, markers=True, scene_radius=0.0):
         if idx < 0:
             raise ValueError("机器人描述文件里找不到末端 %s body，无法标注 TCP" % tcp_tag)
         end = world.find(">", idx) + 1
-        world = (world[:end] +
-                 '\n      <geom name="tcp" type="sphere" pos="0 0 0" size="%.6g" material="tcp" '
-                 'contype="0" conaffinity="0"/>' % tcp_radius + world[end:])
+        # The tool FRAME, not a dot: the `ee` site's own x / y / z axes drawn as a red / green / blue
+        # triad, with a yellow hub at the origin. A sphere could not show a ROTATION - it looks the
+        # same at every orientation - so the TCP triad is what makes the tool orientation visible.
+        arm = max(20.0, 0.065 * scene_radius)   # length of each triad axis
+        shaft = max(2.0, 0.42 * tcp_radius)     # its thickness
+        triad = [
+            '      <geom name="tcp" type="sphere" pos="0 0 0" size="%.6g" material="tcp" '
+            'contype="0" conaffinity="0"/>' % tcp_radius,
+            '      <geom name="tcp_x" type="capsule" fromto="0 0 0 %.6g 0 0" size="%.6g" '
+            'material="axis_x" contype="0" conaffinity="0"/>' % (arm, shaft),
+            '      <geom name="tcp_y" type="capsule" fromto="0 0 0 0 %.6g 0" size="%.6g" '
+            'material="axis_y" contype="0" conaffinity="0"/>' % (arm, shaft),
+            '      <geom name="tcp_z" type="capsule" fromto="0 0 0 0 0 %.6g" size="%.6g" '
+            'material="axis_z" contype="0" conaffinity="0"/>' % (arm, shaft),
+        ]
+        world = world[:end] + "\n" + "\n".join(triad) + world[end:]
     xml.append(world)
 
     if not markers:
@@ -546,28 +645,52 @@ def build_scene_xml(robot, robot_xml, floor_z, markers=True, scene_radius=0.0):
         xml.append('</mujoco>')
         return "\n".join(xml) + "\n"
 
-    # ---- pose markers: WHERE the motion starts (green), WHERE it ends (red), the path (pale
-    # dots), the path corners (white) and the TCP dot drawn above ---------------------------------
+    # ---- pose markers: WHERE the motion starts (green BOX), WHERE it ends (red BOX), the path (pale
+    # dots), the path corners (white dots) and the TCP frame drawn above ----------------------------
     p_init = robot.get("initial_pose")
     p_tgt = robot.get("target_pose")
     if p_init:
-        xml.append('    <geom name="pose_init" type="sphere" material="pose_init" contype="0" '
-                   'conaffinity="0" pos="%.6g %.6g %.6g" size="%.6g"/>'
-                   % (p_init[0], p_init[1], p_init[2], r_marker))
+        xml.append('    <geom name="pose_init" type="box" material="pose_init" contype="0" '
+                   'conaffinity="0" pos="%.6g %.6g %.6g" size="%.6g %.6g %.6g"/>'
+                   % (p_init[0], p_init[1], p_init[2], r_marker, r_marker, r_marker))
     if p_tgt:
-        xml.append('    <geom name="pose_target" type="sphere" material="pose_target" contype="0" '
-                   'conaffinity="0" pos="%.6g %.6g %.6g" size="%.6g"/>'
-                   % (p_tgt[0], p_tgt[1], p_tgt[2], r_marker))
+        xml.append('    <geom name="pose_target" type="box" material="pose_target" contype="0" '
+                   'conaffinity="0" pos="%.6g %.6g %.6g" size="%.6g %.6g %.6g"/>'
+                   % (p_tgt[0], p_tgt[1], p_tgt[2], r_marker, r_marker, r_marker))
 
-    # the TCP trace the LIBRARY computed (fk_pose), drawn densely so the dot visibly rides on it
+    # the TCP trace the LIBRARY computed (fk_pose): a thin CONTINUOUS ribbon (capsules joining
+    # consecutive samples) rather than a cloud of dots - it reads as one smooth curve, and the TCP
+    # frame visibly rides along it
     fk = robot.get("fk_pose") or []
     if len(fk) > 2:
-        step = max(1, len(fk) // 72)
-        for k in range(0, len(fk), step):
+        step = max(1, len(fk) // 200)
+        pts = list(range(step, len(fk), step))
+        if pts[-1] != len(fk) - 1:
+            pts.append(len(fk) - 1)  # always land on the exact last sample
+        prev = 0
+        for m, k in enumerate(pts):
+            a, b = fk[prev], fk[k]
+            xml.append('    <geom name="trace_%d" type="capsule" fromto="%.6g %.6g %.6g %.6g %.6g %.6g" '
+                       'size="%.6g" material="trace" contype="0" conaffinity="0"/>'
+                       % (m, a[0], a[1], a[2], b[0], b[1], b[2], r_trace))
+            prev = k
+
+        # sparse TOOL-FRAME snapshots along the trace: the same coloured triad as the live TCP, at a
+        # handful of evenly spaced samples, so the way the tool frame EVOLVES over the whole path is
+        # visible at a glance - a single moving TCP frame only ever shows one instant of it.
+        n_frames = 6
+        arm_f = max(12.0, 0.040 * scene_radius)
+        r_f = max(1.4, 0.28 * tcp_radius)
+        for j in range(n_frames):
+            k = int(round(j * (len(fk) - 1) / (n_frames - 1)))
             f = fk[k]
-            xml.append('    <geom name="path_%d" type="sphere" material="path_dot" contype="0" '
-                       'conaffinity="0" pos="%.6g %.6g %.6g" size="%.6g"/>'
-                       % (k, f[0], f[1], f[2], r_dot))
+            p = np.array(f[:3], dtype=float)
+            R = rotmat_zyx(f[3:])
+            for ax, axis_name, mat in ((0, "x", "axis_x"), (1, "y", "axis_y"), (2, "z", "axis_z")):
+                tip = p + arm_f * R[:, ax]
+                xml.append('    <geom name="frame_%d_%s" type="capsule" fromto="%s %s" size="%.6g" '
+                           'material="%s" contype="0" conaffinity="0"/>'
+                           % (k, axis_name, fmt_vec(p), fmt_vec(tip), r_f, mat))
 
     # the path's CORNERS: one white dot per straight leg, so the shape of the motion reads even when
     # the path has 70 legs (an arc is made of many tiny legs and gets no marker of its own)
@@ -689,12 +812,13 @@ def set_qpos(model, data, links, q):
 
 
 def make_camera(center, radius):
+    """Free camera that frames the WHOLE swept volume (distance from camera_distance)."""
     cam = mujoco.MjvCamera()
     cam.type = mujoco.mjtCamera.mjCAMERA_FREE
     cam.lookat[:] = center
-    cam.distance = 2.1 * radius
-    cam.azimuth = 130.0
-    cam.elevation = -22.0
+    cam.distance = camera_distance(radius)
+    cam.azimuth = CAM_AZIMUTH
+    cam.elevation = CAM_ELEVATION
     return cam
 
 
@@ -743,7 +867,7 @@ def save_poster(frames, path):
     Image.fromarray(canvas).save(path)
 
 
-def play_gui(model, data, links, traj, fps, title):
+def play_gui(model, data, links, traj, fps, title, center, radius):
     """Interactive playback: the trajectory LOOPS until the user closes the window.
 
     The window is synced at a fixed ~60 Hz while the animation itself advances at `fps`. The two
@@ -751,10 +875,20 @@ def play_gui(model, data, links, traj, fps, title):
     low `fps`, and a window that is not synced often enough can be torn down by the compositor
     (observed under WSLg, whose GL stack falls back to software rendering).
 
+    The camera is set explicitly (lookat / distance / azimuth / elevation): ``launch_passive``
+    starts from MuJoCo's default free camera, which is far too close for these models and cropped
+    the robot. ``distance`` is derived from the measured swept volume (see camera_distance), so the
+    whole robot is visible from the very first frame.
+
     The caller falls back to offscreen rendering when this raises.
     """
     sync_period = 1.0 / 60.0
     with mujoco.viewer.launch_passive(model, data) as viewer:
+        viewer.cam.type = mujoco.mjtCamera.mjCAMERA_FREE
+        viewer.cam.lookat[:] = center
+        viewer.cam.distance = camera_distance(radius)
+        viewer.cam.azimuth = CAM_AZIMUTH
+        viewer.cam.elevation = CAM_ELEVATION
         try:
             viewer.set_texts([(mujoco.mjtFontScale.mjFONTSCALE_150, title, "")])
         except Exception:
@@ -805,8 +939,8 @@ def parse_args(argv):
     ap.add_argument("--demo", default=None,
                     help="只渲染某个 demo 覆盖的机型，接受 demo_ur5 或 ur5 两种写法")
     ap.add_argument("--list", action="store_true", help="列出所有机型及其所属 demo 后退出")
-    ap.add_argument("--frames", type=int, default=None, help="动画帧数（默认约 5s）")
-    ap.add_argument("--fps", type=int, default=None, help="动画帧率（默认 20，动画约 4~6s）")
+    ap.add_argument("--frames", type=int, default=None, help="动画帧数（默认约 9s，便于观看）")
+    ap.add_argument("--fps", type=int, default=None, help="动画帧率（默认 20，动画约 9s）")
     ap.add_argument("--gui", action="store_true",
                     help="打开交互窗口循环播放（demo/run_demo.py 在检测到显示时会自动启用）")
     ap.add_argument("--width", type=int, default=640, help="渲染宽度（默认 640）")
@@ -815,11 +949,18 @@ def parse_args(argv):
 
 
 def write_robots(robots, robot_dir):
-    """(Re)generate demo/robot/<id>.xml from the library model; returns the file count."""
+    """(Re)generate demo/robot/<id>.xml from the library model; returns the file count.
+
+    A hand-authored (mesh-based) description is left untouched: the generated primitive model must
+    never overwrite an external one (see is_hand_authored).
+    """
     robot_dir = Path(robot_dir)
     robot_dir.mkdir(parents=True, exist_ok=True)
     for r in robots:
         path = robot_dir / (r["name"] + ".xml")
+        if path.is_file() and is_hand_authored(path.read_text(encoding="utf-8")):
+            print("  跳过 %s（手工/网格描述，不覆盖）" % path)
+            continue
         text = build_robot_xml(r)
         if path.is_file():
             state = "不变" if path.read_text(encoding="utf-8") == text else "更新"
@@ -840,7 +981,11 @@ def check_robots(robots, robot_dir):
             print("  缺失   %s" % path)
             bad.append(r["name"])
             continue
-        ok = path.read_text(encoding="utf-8") == build_robot_xml(r)
+        text = path.read_text(encoding="utf-8")
+        if is_hand_authored(text):
+            print("  跳过   %s（手工/网格描述）" % path)
+            continue
+        ok = text == build_robot_xml(r)
         print("  %s %s" % ("一致  " if ok else "不一致", path))
         if not ok:
             bad.append(r["name"])
@@ -937,7 +1082,7 @@ def main(argv=None):
     load_mujoco()
 
     fps = args.fps if args.fps else 20
-    frames = args.frames if args.frames else max(2, int(round(4.8 * fps)))
+    frames = args.frames if args.frames else max(2, int(round(9.0 * fps)))
 
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -979,9 +1124,9 @@ def main(argv=None):
             d = math.dist(p_init[:3], p_tgt[:3])
             print(f"    初始位姿 -> 路径终点: 直线距离 {d:.1f} mm")
         elif p_init:
-            print("    初始位姿: 已标注（绿球）；本机型无笛卡尔路径，因此没有红球")
-        print("    标记: 绿球 = 初始位姿，红球 = 路径终点，黄点 = TCP（库的 fk 给出），"
-              "白点 = 路径拐点，淡色小球 = TCP 轨迹")
+            print("    初始位姿: 已标注（绿方块）；本机型无笛卡尔路径，因此没有红方块")
+        print("    标记: 绿方块 = 初始位姿，红方块 = 路径终点；黄点 + 红/绿/蓝三轴坐标系 = TCP 工具坐标系"
+              "（相位随运动实时转动，沿途另有 6 个稀疏姿态坐标系）；白点 = 路径拐点，淡蓝带 = TCP 轨迹")
 
         # ---- the robot description comes from demo/robot/<id>.xml (one file per robot type)
         robot_file = Path(args.robot_dir) / f"{name}.xml"
@@ -992,11 +1137,13 @@ def main(argv=None):
             failures.append(name)
             continue
         robot_xml = robot_file.read_text(encoding="utf-8")
+        meshdir = robot_meshdir(robot_xml, robot_file)
 
         # the description must be a VALID standalone MuJoCo model in its own right (it is spliced
-        # into the scene below, but it is also meant to be loadable on its own)
+        # into the scene below, but it is also meant to be loadable on its own). from_xml_path is
+        # used so a hand-authored description resolves its meshes relative to its own directory.
         try:
-            mujoco.MjModel.from_xml_string(robot_xml)
+            mujoco.MjModel.from_xml_path(str(robot_file))
         except Exception as exc:
             sys.stderr.write(f"错误: 机器人描述文件 {robot_file} 自身无法被 MuJoCo 加载: {exc}\n")
             failures.append(name)
@@ -1005,7 +1152,7 @@ def main(argv=None):
         # ---- pass 1: compile the description inside a scene and measure the swept volume
         try:
             model_probe = mujoco.MjModel.from_xml_string(
-                build_scene_xml(robot, robot_xml, floor_z=None, markers=False))
+                build_scene_xml(robot, robot_xml, floor_z=None, markers=False, meshdir=meshdir))
         except Exception as exc:
             sys.stderr.write(f"错误: 机器人 {name} 的描述文件编译失败（{robot_file}）: {exc}\n")
             failures.append(name)
@@ -1016,7 +1163,8 @@ def main(argv=None):
         # ---- pass 2: rebuild with the floor below everything that moves, and the markers sized
         # from the measured swept volume (so the TCP dot stays visible on a 3 m path)
         floor_z = min_z - 0.08 * radius - 5.0
-        xml = build_scene_xml(robot, robot_xml, floor_z=floor_z, markers=True, scene_radius=radius)
+        xml = build_scene_xml(robot, robot_xml, floor_z=floor_z, markers=True, scene_radius=radius,
+                              meshdir=meshdir)
         try:
             model = mujoco.MjModel.from_xml_string(xml)
         except Exception as exc:
@@ -1053,7 +1201,7 @@ def main(argv=None):
 
         if args.gui:
             try:
-                play_gui(model, data, links, fr, fps, f"robospace / {name}")
+                play_gui(model, data, links, fr, fps, f"robospace / {name}", center, radius)
                 print("    交互窗口播放结束")
             except Exception as exc:
                 print(f"    交互模式不可用（{exc}），回退到离屏渲染")

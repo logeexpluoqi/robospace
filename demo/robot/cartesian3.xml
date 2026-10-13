@@ -5,7 +5,7 @@
   机型        : Three-axis cartesian robot (3 prismatic axes)
   示例程序    : demo_cartesian
   关节 / 任务 : 3 个关节，3 维任务
-  运动        : 直角坐标机器人全行程巡游（TCP 行程约 2.4 m）：X 700 mm、Y 490 mm、Z 110 mm 的矩形 + 对角线路径，全部落在厂商公布的行程内
+  运动        : 直角坐标机器人全行程巡游（TCP 行程约 5.2 m，七个机型里最长）：两圈矩形巡回 + 对角线，全部落在厂商公布的行程内
 
   运动学约定  : 改进 DH (Craig)   T(i-1,i) = Rx(alpha) * Dx(a) * Rz(theta) * Dz(d)
                 长度单位 mm（即 MuJoCo 的模型单位），角度单位为弧度
@@ -19,12 +19,15 @@
 
   几何        : 连杆用 MuJoCo 原生图元（capsule / sphere / cylinder / box）表达，不含网格
                 资产，因此单文件只有几 KB、加载与渲染的内存开销可以忽略。
+  配色        : 连杆 link 橙色、关节 joint 深蓝（关节轴处的圆柱壳体）、底座 base 灰蓝、
+                导轨 rail / 滑块 carriage 银灰；渲染时末端工具坐标系另以红/绿/蓝三轴坐标系高亮。
   关节        : j1 .. jn；末端工具坐标系 T(0,n) 为 body "ee" 上的 site "ee"。
 -->
 <mujoco model="robospace_cartesian3">
   <compiler angle="radian" autolimits="true"/>
   <asset>
     <material name="link" rgba="0.90 0.42 0.16 1"/>
+    <material name="joint" rgba="0.20 0.35 0.55 1"/>
     <material name="base" rgba="0.35 0.37 0.42 1"/>
     <material name="rail" rgba="0.55 0.58 0.62 1"/>
     <material name="carriage" rgba="0.80 0.82 0.86 1"/>

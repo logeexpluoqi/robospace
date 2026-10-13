@@ -5,7 +5,7 @@
   机型        : Unimation PUMA 560
   示例程序    : demo_puma560
   关节 / 任务 : 6 个关节，6 维任务
-  运动        : PUMA560 大范围路径（TCP 行程约 1.6 m）：下沉到 |p| = 608 mm -> 绕基座轴反向回转 150°（工具偏航随方位角一起转）并螺旋上升 120 mm -> 沿径向外伸抬高 -> 回撤 + 俯仰 + 转腕
+  运动        : PUMA560 大范围路径（TCP 行程约 1.9 m）：下沉到 |p| = 608 mm -> 绕基座轴反向回转 150°（工具偏航随方位角、俯仰 -22°）并螺旋上升 125 mm -> 沿径向外伸抬高（俯仰 +18°）-> 回撤 + 转腕（俯仰 -15°）-> 越到左前方并抬高（俯仰 +8°）
 
   运动学约定  : 改进 DH (Craig)   T(i-1,i) = Rx(alpha) * Dx(a) * Rz(theta) * Dz(d)
                 长度单位 mm（即 MuJoCo 的模型单位），角度单位为弧度
@@ -19,12 +19,15 @@
 
   几何        : 连杆用 MuJoCo 原生图元（capsule / sphere / cylinder / box）表达，不含网格
                 资产，因此单文件只有几 KB、加载与渲染的内存开销可以忽略。
+  配色        : 连杆 link 橙色、关节 joint 深蓝（关节轴处的圆柱壳体）、底座 base 灰蓝、
+                导轨 rail / 滑块 carriage 银灰；渲染时末端工具坐标系另以红/绿/蓝三轴坐标系高亮。
   关节        : j1 .. jn；末端工具坐标系 T(0,n) 为 body "ee" 上的 site "ee"。
 -->
 <mujoco model="robospace_puma560">
   <compiler angle="radian" autolimits="true"/>
   <asset>
     <material name="link" rgba="0.90 0.42 0.16 1"/>
+    <material name="joint" rgba="0.20 0.35 0.55 1"/>
     <material name="base" rgba="0.35 0.37 0.42 1"/>
     <material name="rail" rgba="0.55 0.58 0.62 1"/>
     <material name="carriage" rgba="0.80 0.82 0.86 1"/>
@@ -34,22 +37,28 @@
       <geom name="base_plate" type="cylinder" fromto="0 0 0 0 0 43.18" size="51.816" material="base" contype="0" conaffinity="0"/>
       <body name="L1" pos="0 0 0" quat="1 0 0 0">
         <joint name="j1" type="hinge" axis="0 0 1" range="-2.79252680319 2.79252680319" limited="true"/>
+        <geom name="joint1" type="cylinder" fromto="0 0 -23.749 0 0 23.749" size="30.226" material="joint" contype="0" conaffinity="0"/>
         <geom name="hub1" type="sphere" pos="0 0 0" size="24.8285" material="link" contype="0" conaffinity="0"/>
         <body name="L2" pos="0 0 0" quat="0.7071067812 0.7071067812 0 0">
           <joint name="j2" type="hinge" axis="0 0 1" range="-0.785398163397 3.92699081699" limited="true"/>
+          <geom name="joint2" type="cylinder" fromto="0 0 -23.749 0 0 23.749" size="30.226" material="joint" contype="0" conaffinity="0"/>
           <geom name="limb2" type="capsule" fromto="0 0 0 431.8 0 0" size="21.59" material="link" contype="0" conaffinity="0"/>
           <body name="L3" pos="431.8 0 0" quat="1 0 0 0">
             <joint name="j3" type="hinge" axis="0 0 1" range="-3.92699081699 0.785398163397" limited="true"/>
+            <geom name="joint3" type="cylinder" fromto="0 0 -23.749 0 0 23.749" size="30.226" material="joint" contype="0" conaffinity="0"/>
             <geom name="column3" type="capsule" fromto="0 0 0 0 0 150.05" size="21.59" material="link" contype="0" conaffinity="0"/>
             <geom name="limb3" type="capsule" fromto="0 0 150.05 20.3 0 150.05" size="21.59" material="link" contype="0" conaffinity="0"/>
             <body name="L4" pos="20.3 0 150.05" quat="0.7071067812 -0.7071067812 0 0">
               <joint name="j4" type="hinge" axis="0 0 1" range="-1.91986217719 2.96705972839" limited="true"/>
+              <geom name="joint4" type="cylinder" fromto="0 0 -23.749 0 0 23.749" size="30.226" material="joint" contype="0" conaffinity="0"/>
               <geom name="limb4" type="capsule" fromto="0 0 0 0 0 431.8" size="21.59" material="link" contype="0" conaffinity="0"/>
               <body name="L5" pos="0 0 431.8" quat="0.7071067812 0.7071067812 0 0">
                 <joint name="j5" type="hinge" axis="0 0 1" range="-1.74532925199 1.74532925199" limited="true"/>
+                <geom name="joint5" type="cylinder" fromto="0 0 -23.749 0 0 23.749" size="30.226" material="joint" contype="0" conaffinity="0"/>
                 <geom name="hub5" type="sphere" pos="0 0 0" size="24.8285" material="link" contype="0" conaffinity="0"/>
                 <body name="L6" pos="0 0 0" quat="0.7071067812 -0.7071067812 0 0">
                   <joint name="j6" type="hinge" axis="0 0 1" range="-4.6425758103 4.6425758103" limited="true"/>
+                  <geom name="joint6" type="cylinder" fromto="0 0 -23.749 0 0 23.749" size="30.226" material="joint" contype="0" conaffinity="0"/>
                   <geom name="hub6" type="sphere" pos="0 0 0" size="24.8285" material="link" contype="0" conaffinity="0"/>
                   <body name="ee" pos="0 0 0" quat="1 0 0 0">
                     <!-- TCP (robospace T(0, n)): ee -->
