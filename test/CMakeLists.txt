@@ -47,7 +47,7 @@ set(ROBOSPACE_TEST_SOURCES
     robomath_test.cpp
     robolink_test.cpp
     robolink_stdh_test.cpp
-    robokinematic_test.cpp
+    robochain_test.cpp
     kinematics_test.cpp
     ik_test.cpp
     robotensor_test.cpp

@@ -307,7 +307,7 @@ auto form_sdh(
 ### 6.2 与 `RoboChain` 的配套用法
 
 ```cpp
-#include "robospace/robokinematic.hpp"
+#include "robospace/robochain.hpp"
 
 const std::vector<rbs::StandardDhLink<double>> table = {
     { 0.0, 0.0,    0.0,  90.0 },   // theta, d, a, alpha（度 / mm）

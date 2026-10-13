@@ -6,7 +6,7 @@
 - 头文件实现，无编译产物，`#include` 即用
 - 仅依赖 Eigen（仓库内 `3rd/Eigen` 已内置）
 - 关节角度单位可选（角度 / 弧度），长度单位统一为 mm
-- **194 个单元测试**（48 个套件，含 6R / 3R / 移动关节 / 7 自由度冗余等机型与批量扫描、契约矩阵、精度交叉），核心模块行覆盖率 **>99%**
+- **217 个单元测试**（56 个套件，含 6R / 3R / 移动关节 / 7 自由度冗余等机型与批量扫描、契约矩阵、精度交叉），核心模块行覆盖率 **>99%**
 
 ---
 
@@ -21,9 +21,8 @@ robospace/
 │   ├── robomath.hpp         数学工具：角度换算、欧拉角/旋转矩阵/四元数/齐次变换互转、秩、伪逆
 │   ├── robolink.hpp         单连杆模型：关节类型、改进 DH 参数、关节状态与限位
 │   ├── robochain.hpp        核心：机器人定义（MDH 连杆与关节、限位、关节状态、拓扑、变换缓存）
-│   │                        与运动学算法接口（虚函数，实现在算法层）
-│   ├── robokinematic.hpp    算法层：正运动学 tr / fk、几何雅可比 jacob / pinvjacob、逆运动学 ik
-│   │                        （默认实现，可整体替换，见 §2.2）
+│   │                        与运动学算法接口（虚函数）及默认算法实现（正运动学 tr / fk、几何雅可比
+│   │                        jacob / pinvjacob、逆运动学 ik，位于内部命名空间 robospace::detail，可整体替换，见 §2.4）
 │   ├── robodynamic.hpp      动力学与逆动力学（占位，接口规划见文件头）
 │   ├── robotensor.hpp       张量工具：Kronecker 积、AX = YB 约束矩阵（手眼标定用）
 │   └── robospace.h          聚合头文件：只 include 各模块，不实现任何功能
@@ -33,7 +32,7 @@ robospace/
 │   ├── test_models.h        测试模型、独立参考实现、数值雅可比
 │   ├── robomath_test.cpp    数学工具测试
 │   ├── robolink_test.cpp    连杆测试
-│   ├── robokinematic_test.cpp 运动学链 API / 生命周期 / 虚函数派发与算法外部替代测试
+│   ├── robochain_test.cpp   运动学链 API / 生命周期 / 虚函数派发与算法外部替代测试
 │   ├── kinematics_test.cpp  运动学数值正确性测试（解析解、参考实现、有限差分）
 │   ├── ik_test.cpp          逆运动学测试（7 自由度冗余机型）
 │   ├── robot_arm6_test.cpp  6 自由度机械臂测试
@@ -76,8 +75,7 @@ robospace/
 | `robotype.h` | 类型基础设施 | `AngleUnit{DEG,RAD}`、`PoseVec<FP>`、`JointVec<N,FP>`、`VecX<N,FP>`、`MatX<R,C,FP>` |
 | `robomath.hpp` | 位姿表示与线性代数 | `deg2rad`/`rad2deg`、`eul2rot`/`rot2eul`、`quat2rot`/`rot2quat`、`eul2quat`/`quat2eul`、`tform2trvec`/`trvec2tform`、`itform`、`rank`、`pinv` |
 | `robolink.hpp` | 单连杆建模 + **标准 DH 转换** | `RoboLink<FP,UNIT>`：DH 恒定量（`alpha/a/d/theta`）、关节偏移（`offset`）、限位（`qlim`）、状态（`q`）、类型（`jtype`） |
-| `robochain.hpp` | **核心层**：机器人定义 + 算法接口 | `RoboChain<TASK_DIM,LINK_NUM,FP,UNIT>`：`create`/`initialized`/`name`/`links`/`joints`/`offsets`/`topology`/`tr()` 变换缓存，虚接口 `tr`/`fk`/`jacob`/`pinvjacob`/`ik`，`RoboSpace` 占位类型 |
-| `robokinematic.hpp` | **算法层**：运动学算法实现 | `kinematic_impl::tr`/`jacob`/`ik`（MDH 正运动学、几何雅可比、阻尼最小二乘 IK）及内部工具 `task_error`/`clamp_joints`/`step_to_joint_unit` |
+| `robochain.hpp` | **核心层**：机器人定义 + 算法接口与默认实现 | `RoboChain<TASK_DIM,LINK_NUM,FP,UNIT>`：`create`/`initialized`/`name`/`links`/`joints`/`offsets`/`topology`/`tr()` 变换缓存，虚接口 `tr`/`fk`/`jacob`/`pinvjacob`/`ik`，`RoboSpace` 占位类型；默认算法（MDH 正运动学、几何雅可比、阻尼最小二乘 IK）及内部工具 `task_error`/`clamp_joints`/`step_to_joint_unit` 位于内部命名空间 `robospace::detail` |
 | `robodynamic.hpp` | 动力学与逆动力学 | 占位头文件，规划接口见文件头注释（RNEA / CRBA / 正动力学 / 回归矩阵） |
 | `robotensor.hpp` | 张量/标定 | `kron(A,B)`、`vecmat(A,B)` |
 | `robospace.h` | 聚合入口 | 只 `#include` 各模块头文件，不含任何类或函数定义 |
@@ -115,17 +113,58 @@ robospace/
 > （原厂手册未能提取）与直角坐标构型的轴顺序。详见
 > [demo/mujoco/README.md](demo/mujoco/README.md) 的「开源模型调研」。
 
-### 2.2 数据流与状态管理
+### 2.2 设计架构（分层与解耦）
 
+```mermaid
+flowchart TB
+    USER(["用户代码"])
+
+    subgraph PUB["公开 API ｜ 一级命名空间 robospace"]
+        TYPE["robotype.h<br/>AngleUnit · ChainTopo · PoseVec / JointVec / VecX / MatX"]
+        MATH["robomath.hpp · robotensor.hpp<br/>角度 / 姿态 / 齐次变换互转 · rank / pinv · kron / vecmat"]
+        LINK["robolink.hpp<br/>RoboLink（DH 恒定量 + 关节状态）· StandardDhLink · form_sdh"]
+        CHAIN["robochain.hpp ｜ 核心<br/>RoboChain / RoboSpace：连杆 · 关节状态 · 限位 · 变换缓存 T_<br/>算法虚接口 tr · fk · jacob · pinvjacob · ik"]
+    end
+
+    subgraph INNER["内部实现层（非公开 API）"]
+        DETAIL["robospace::detail<br/>默认算法 tr · jacob · ik<br/>工具 task_error · clamp_joints · step_to_joint_unit"]
+    end
+
+    AGG["robospace.h ｜ 聚合头（仅 include，不实现功能）"]
+
+    TYPE --> MATH
+    MATH --> LINK
+    LINK --> CHAIN
+    MATH --> CHAIN
+    CHAIN -->|"默认转发"| DETAIL
+    AGG -->|"一次性引入全部模块"| CHAIN
+    USER -->|"调用公开接口"| CHAIN
 ```
-        ┌──────────────┐   DH 恒定量（只读）      ┌────────────────────┐
-        │  RoboLink    │  alpha / a / d / theta   │  RoboChain         │
-        │              │ ───────────────────────► │  links_ : 连杆列表  │
-        │  q / qlim    │ ◄─────────────────────── │  T_     : 变换缓存  │
-        └──────────────┘   关节状态 / 限位         └─────────┬──────────┘
-                                                             │
-   q ──► tr(q) ──► 齐次变换 T ──► fk(q) ──► 位姿 [x,y,z,rx,ry,rz]
-   q ──► jacob(q) ──► J(6×n) ──► pinvjacob(q) ──► J⁺(n×6) ──► ik(pt,q0) ──► q
+
+- **公开接口集中在 `robospace` 一级命名空间**：`RoboLink` / `RoboChain` / `RoboSpace` / `form_sdh`
+  以及 `robomath` / `robotensor` 的工具函数。
+- **模型与算法解耦**：`RoboChain` 只持有模型（连杆、关节状态、限位、变换缓存）与算法**虚接口**；
+  默认算法实现位于内部命名空间 `robospace::detail`（实现细节，非公开 API），由虚接口转发调用。
+- **聚合头不做实现**：`robospace.h` 仅 `#include` 全部模块，可整库引入，也可按需只包含单个模块。
+
+### 2.3 数据流与状态管理
+
+```mermaid
+flowchart LR
+    subgraph MODEL["模型 / 状态"]
+        RLINK["RoboLink&lt;FP, UNIT&gt;<br/>DH 恒定量 alpha / a / d / theta（构造后只读）<br/>关节状态 q · 限位 qlim"]
+        RCHAIN["RoboChain&lt;TASK_DIM, LINK_NUM, FP, UNIT&gt;<br/>links_ 连杆列表 · T_ 变换缓存"]
+        RLINK -->|"DH 恒定量（只读）"| RCHAIN
+        RCHAIN -->|"关节状态 / 限位"| RLINK
+    end
+
+    subgraph FLOW["运动学数据流"]
+        Q(["关节值 q"])
+        Q -->|"前向"| TR["tr(q)"] --> TT["齐次变换 T(0,n)"] --> FK["fk(q)"] --> POSE(["位姿 [x, y, z, rx, ry, rz]"])
+        Q -->|"微分"| JAC["jacob(q)"] --> J["J (6×n)"] --> PV["pinvjacob(q)"] --> JP["J⁺ (n×6)"] --> IK["ik(pt, q0)"] --> QS(["关节解 q"])
+    end
+
+    RCHAIN -->|"缓存 T(0,n)"| TT
 ```
 
 - **DH 恒定量与关节状态分离**：`RoboLink` 中 `alpha/a/d/theta` 为构造后只读的参数，
@@ -136,19 +175,19 @@ robospace/
 - **显式关节量优先**：`fk/jacob/tr/ik` 均通过参数接收 `q`，与内部关节状态解耦；
   仅不传 `q0` 的 `ik` 重载使用 `joints()` 作为迭代初值。
 
-### 2.2 核心算法可外部替代的三种方式
+### 2.4 核心算法可外部替代的三种方式
 
-分层与依赖方向：`robochain.hpp`（核心：只**声明**算法接口与前向声明）
-→ `robokinematic.hpp`（算法层：**实现**默认算法）→ `robospace.h`（聚合，仅 `#include`）。
-因此机器人模型与算法彼此解耦，核心算法可由外部整体替换，共有三种方式：
+`robochain.hpp` 同时承载模型与默认算法：`RoboChain` 的虚接口 `tr`/`fk`/`jacob`/`pinvjacob`/`ik`
+只有转发体，默认算法实现在**内部命名空间 `robospace::detail`**（属实现细节，非公开 API）；
+`robospace.h` 只是聚合 `#include`。模型与算法彼此解耦，核心算法可由外部整体替换，共有三种方式：
 
 1. **派生覆写虚函数**：继承 `RoboChain` 覆写 `tr` / `fk` / `jacob` / `pinvjacob` / `ik` 中任意一个，
-   通过基类指针调用即进入派生实现。`test/robokinematic_test.cpp` 的 `RoboChainVirtual.*`
+   通过基类指针调用即进入派生实现。`test/robochain_test.cpp` 的 `RoboChainVirtual.*`
    用例演示了 `tr`、`fk`、`jacob`、`ik` 的替换（含 GoogleMock 派发测试）。
-2. **替换 / 新增 `kinematic_impl` 实现**：算法层是自由函数模板（首参为链对象，
+2. **替换 `robospace::detail` 的默认实现**：内部算法是自由函数模板（首参为链对象，
    经 `chain.links()` / `dh_terms()` / `dh_matrix()` / `check_joints()` 访问模型），
-   直接改写 `robokinematic.hpp` 中的 `kinematic_impl::tr` / `jacob` / `ik`
-   或新增自己的实现即可，无需改动核心头文件（改签名时同步 `robochain.hpp` 中的声明）。
+   直接改写 `robochain.hpp` 中 `robospace::detail` 的 `tr` / `jacob` / `ik`
+   或新增自己的实现即可（这是内部实现层，不属于公开 API）。
 3. **自行组合算法**：不依赖前两者，直接用 `robomath.hpp` / `robotensor.hpp` 的工具与
    `RoboChain` 的公开模型访问器（`links()`、`joints()`、`dh_terms()`、`dh_matrix()`）
    编写求解器，`RoboSpace` 等占位类型可用于承载机型层扩展。
@@ -156,10 +195,9 @@ robospace/
 > 说明：`fk` 经由虚函数 `tr()` 获取变换、`ik` 经由虚函数 `jacob()` 获取雅可比并缓存变换，
 > 所以覆写 `tr` / `jacob` 同样会改变 `fk` / `ik` 的行为。
 >
-> 只包含 `robochain.hpp` 的编译单元即可定义机器人、读写关节状态与偏移、查看拓扑/连杆与变换缓存
-> （算法接口的转发体与虚表都在核心头文件内）；由于 `kinematic_impl` 模板在调用点实例化，
-> 程序若要**调用** `tr/fk/jacob/pinvjacob/ik`（或仅仅构造并链接可执行文件，虚表会引用转发体），
-> 需在任一个编译单元中包含 `robokinematic.hpp` 以提供这些定义。
+> 只包含 `robochain.hpp` 的编译单元即可定义机器人、读写关节状态与偏移、查看拓扑/连杆与变换缓存，
+> 并**直接调用** `tr/fk/jacob/pinvjacob/ik`：算法接口的转发体、默认算法定义与虚表都在
+> `robochain.hpp` 内，无需再额外包含其它算法头文件。
 
 ## 3. 核心功能与典型用例
 
@@ -228,10 +266,10 @@ target_link_libraries(my_app PRIVATE robospace)
 ```
 
 ```cpp
-#include "robospace/robokinematic.hpp"   // 运动学与逆运动学（推荐入口）
+#include "robospace/robochain.hpp"       // 建模 + 运动学与逆运动学（推荐入口）
 #include "robospace/robospace.h"         // 或一次性包含全部模块
 // 或
-#include "robokinematic.hpp"             // 直接使用 robospace/ 目录
+#include "robochain.hpp"                 // 直接使用 robospace/ 目录
 ```
 
 ### 4.4 离线构建测试
@@ -485,7 +523,7 @@ ctest --test-dir build --output-on-failure
 | --- | --- |
 | `robomath_test.cpp` | 角度换算、`fmod`/`in_range`/`clip`、6 种欧拉角顺序的互逆性、万向节死锁、位姿与变换互转、刚体逆、四元数归一化、秩、伪逆的 Moore-Penrose 四条件、容差行为、`float` 实例化 |
 | `robolink_test.cpp` | DH 参数存取、单位换算（角度/弧度、转动/移动关节）、状态与限位校验、非法限位、类型切换、参数重置 |
-| `robokinematic_test.cpp` | 构造校验、未初始化保护、子链区间、位姿与变换一致性、超限异常信息、雅可比形状/伪逆、关节状态与偏移、**虚函数派发（GoogleMock 测试替身）** |
+| `robochain_test.cpp` | 构造校验、未初始化保护、子链区间、位姿与变换一致性、超限异常信息、雅可比形状/伪逆、关节状态与偏移、**虚函数派发（GoogleMock 测试替身）** |
 | `kinematics_test.cpp` | 平面 2R 臂解析解与解析雅可比、奇异位形秩降、移动关节轴向、与独立参考实现比对（随机 8 组位形）、**有限差分校验雅可比（线速度+角速度）**、角度/弧度链一致性、`float` 冒烟、变换缓存 |
 | `ik_test.cpp` | 可达目标收敛（含 179° 大姿态误差）、随机初值 8 组、弧度链、限位约束、冗余解、6 种欧拉角顺序、不可达/限位阻挡/迭代不足的异常、参数校验、`setj` 回写、容差语义、近奇异收敛 |
 | `robot_arm6_test.cpp` | 6 自由度机械臂：与独立参考实现比对 FK、有限差分校验雅可比、满秩判据、IK 往返与不可达异常、解满足限位 |
@@ -512,17 +550,16 @@ cmake --build build --target cov-report           # 生成 build/coverage.txt
 
 | 文件 | 已执行行 | 可执行行 | 行覆盖率 |
 | --- | ---: | ---: | ---: |
-| `robospace/robochain.hpp`（核心） | 92 | 92 | **100.0%** |
-| `robospace/robokinematic.hpp`（算法层） | 121 | 123 | 98.4% |
+| `robospace/robochain.hpp`（核心：模型 + 内部 `detail` 默认算法） | 212 | 214 | 99.1% |
 | `robospace/robolink.hpp` | 80 | 80 | **100.0%** |
 | `robospace/robomath.hpp` | 91 | 91 | **100.0%** |
 | `robospace/robotensor.hpp` | 19 | 20 | 95.0% |
-| **合计** | **403** | **406** | **99.3%** |
+| **合计** | **402** | **405** | **99.3%** |
 
-（`robospace.h` 仅聚合 include，无可执行行；上表为 194 个用例的实测结果。）
+（`robospace.h` 仅聚合 include，无可执行行；上表为 217 个用例的实测结果。）
 
-未覆盖的 2 行是防御性分支（LDLT 求解出现非有限值的兜底、阻尼因子超过上限的保护性跳出），
-在正常数值范围内不会触发。
+未覆盖的 3 行是防御性分支与依赖具体实例化的分支（`ik()` 中 LDLT 求解出现非有限值的兜底、
+阻尼因子超过上限的保护性跳出，以及 `robotensor.hpp:85`），正常数值范围内不会触发。
 
 函数覆盖率为 541/699 = 77.4%，**低于行覆盖率属预期**：统计口径按「模板实例化」计数，
 而本库为虚函数接口，编译器会为每个被实例化的 `TASK_DIM`/`LINK_NUM` 组合都生成虚函数表项与

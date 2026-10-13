@@ -1,6 +1,6 @@
 /**
- * @file robokinematic_test.cpp
- * @brief Unit tests for robokinematic.hpp: construction and lifecycle, transform and
+ * @file robochain_test.cpp
+ * @brief Unit tests for robochain.hpp: construction and lifecycle, transform and
  *        forward kinematics API contracts, Jacobian shape and pseudo-inverse,
  *        joint state management, error handling, and virtual dispatch (gmock).
  */

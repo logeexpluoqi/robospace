@@ -17,7 +17,7 @@
 #include <string>
 #include <vector>
 
-#include "robospace/robokinematic.hpp"
+#include "robospace/robochain.hpp"
 
 namespace robospace_test {
 

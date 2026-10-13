@@ -98,7 +98,7 @@ target_link_libraries(my_app PRIVATE robospace)
 ```
 
 ```cpp
-#include "robospace/robokinematic.hpp"   // 建模 + 运动学（推荐入口）
+#include "robospace/robochain.hpp"       // 建模 + 运动学（推荐入口）
 // 或 #include "robospace/robospace.h" 一次性包含全部模块（聚合，不实现功能）
 ```
 
@@ -168,7 +168,7 @@ flowchart LR
     D5["demo_cartesian"] --> R7["cartesian3<br/>三轴直角坐标（3 移动关节）"]
 ```
 
-> 示例只依赖头文件库（`#include "robospace/robokinematic.hpp"`）与上述两个共用头文件，
+> 示例只依赖头文件库（`#include "robospace/robochain.hpp"`）与上述两个共用头文件，
 > 不依赖 GoogleTest，每个文件都是自包含的 `main()`。
 > 源码见 `demo/demo_ur5.cpp`、`demo/demo_iiwa7.cpp`、`demo/demo_puma560.cpp`、
 > `demo/demo_scara.cpp`、`demo/demo_cartesian.cpp`。
@@ -1154,7 +1154,7 @@ const auto links = rbs::form_sdh<double, rbs::AngleUnit::DEG>(
 #include <stdexcept>
 #include <vector>
 
-#include "robospace/robokinematic.hpp"   // 建模 + 运动学（它包含 robochain.hpp）
+#include "robospace/robochain.hpp"       // 建模 + 运动学（模型与默认算法同一头文件）
 
 namespace rbs = robospace;
 
@@ -1381,16 +1381,15 @@ cmake --build build --target cov-report      # 生成 build/coverage.txt
 
 | 文件 | 已执行行 | 可执行行 | 行覆盖率 |
 | --- | ---: | ---: | ---: |
-| `robospace/robochain.hpp`（核心） | 92 | 92 | 100.0% |
-| `robospace/robokinematic.hpp`（算法） | 121 | 123 | 98.4% |
+| `robospace/robochain.hpp`（核心：模型 + 内部 `detail` 默认算法） | 212 | 214 | 99.1% |
 | `robospace/robolink.hpp` | 80 | 80 | 100.0% |
 | `robospace/robomath.hpp` | 91 | 91 | 100.0% |
 | `robospace/robotensor.hpp` | 19 | 20 | 95.0% |
-| **合计** | **403** | **406** | **99.3%** |
+| **合计** | **402** | **405** | **99.3%** |
 
 函数覆盖率 **541/699 = 77.4%**（统计口径按模板实例化计数，虚函数表项与析构会被计入，
-故低于行覆盖率属预期）。未覆盖的 2 行是防御性分支（LDLT 求解出现非有限值的兜底、
-阻尼因子超过上限的保护性跳出），正常数值范围内不会触发。
+故低于行覆盖率属预期）。未覆盖的 3 行是防御性分支与实例化相关分支（`ik()` 中 LDLT 求解出现
+非有限值的兜底、阻尼因子超过上限的保护性跳出，以及 `robotensor.hpp:85`），正常数值范围内不会触发。
 注意 **`robospace.h` 已不在覆盖率表中**——它现在只做包含，没有可执行行。
 
 ---

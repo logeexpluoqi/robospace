@@ -28,7 +28,7 @@
 
 #include "demo_models.h"
 #include "demo_runner.h"
-#include "robospace/robokinematic.hpp"
+#include "robospace/robochain.hpp"
 
 namespace rbs = robospace;
 using demo::AngleUnit;

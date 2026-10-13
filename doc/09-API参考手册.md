@@ -5,7 +5,7 @@
 >
 > - **定位**：面向两类读者——① 第一次使用本库、希望照着例子把程序跑起来的人；② 已经上手、需要逐个接口查签名/参数/返回值/异常/陷阱的人。
 > - **与其它文档的分工**：`doc/01`–`doc/08` 讲**数学原理与推导**（为什么这样算、误差从哪里来、如何证明）；本文讲**接口契约**（怎么调用、参数含义、边界行为、会抛什么异常、有哪些坑）。原理细节一律交叉引用，不在本文重复推导。
-> - **源码对应**：`robospace/` 目录下全部头文件（`robotype.h`、`robomath.hpp`、`robolink.hpp`、`robochain.hpp`、`robokinematic.hpp`、`robotensor.hpp`、`robodynamic.hpp`、`robospace.h`）。
+> - **源码对应**：`robospace/` 目录下全部头文件（`robotype.h`、`robomath.hpp`、`robolink.hpp`、`robochain.hpp`、`robotensor.hpp`、`robodynamic.hpp`、`robospace.h`）。
 > - **准确性声明**：本文所有签名、默认值、单位、异常类型与消息文本均逐条与头文件核对；所有代码示例都集中在一个 `.cpp` 中真实编译、真实运行，文中数值均为**实测输出**（见 §2.4 的编译命令）。若本文与头文件冲突，**以头文件为准**。
 
 ---
@@ -20,7 +20,7 @@
 6. [连杆模型（`RoboLink`）](#6-连杆模型robolink)
 7. [标准 DH → MDH 转换（`StandardDhLink` / `form_sdh`）](#7-标准-dh--mdh-转换standarddhlink--form_sdh)
 8. [机器人模型（`RoboChain`）](#8-机器人模型robochain)
-9. [算法层与可替换设计（`robokinematic.hpp`）](#9-算法层与可替换设计robokinematichpp)
+9. [算法实现与可替换设计（内部 `detail`）](#9-算法实现与可替换设计内部-detail)
 10. [数学工具（`robomath.hpp`）](#10-数学工具robomathhpp)
 11. [张量工具（`robotensor.hpp`）](#11-张量工具robotensorhpp)
 12. [占位与规划模块](#12-占位与规划模块)
@@ -43,8 +43,7 @@
 | 类型层 | `robotype.h` | `AngleUnit`、`ChainTopo`、`DYNAMIC`、`PoseVec`/`JointVec`/`VecX`/`MatX` |
 | 数学层 | `robomath.hpp` | 角度换算、欧拉角/旋转矩阵/四元数/齐次变换互转、`itform`、`rank`、`pinv` |
 | 模型层 | `robolink.hpp` | `JointType`、`RoboLink`、`StandardDhLink`、`form_sdh` |
-| 模型层 | `robochain.hpp` | `RoboChain`（模型 + 关节状态 + 算法虚接口 + 变换缓存）、`RoboSpace`（空占位） |
-| 算法层 | `robokinematic.hpp` | `kinematic_impl::tr/jacob/ik` 及内部工具 |
+| 核心层 | `robochain.hpp` | `RoboChain`（模型 + 关节状态 + 算法虚接口 + 变换缓存 + 默认算法实现）、`RoboSpace`（空占位）；默认算法实现位于内部命名空间 `robospace::detail` |
 | 张量层 | `robotensor.hpp` | `kron`、`vecmat` |
 | 聚合 | `robospace.h` | 仅 include，无定义 |
 
@@ -102,7 +101,7 @@ g++ -std=c++20 -O2 -I. -I3rd your_program.cpp -o your_program
 #include <iostream>
 #include <vector>
 
-#include "robospace/robokinematic.hpp"   // 只要运动学就包含这一个（它已包含 robochain.hpp）
+#include "robospace/robochain.hpp"   // 只要运动学就包含这一个（模型 + 默认算法实现）
 
 namespace rbs = robospace;
 
@@ -153,7 +152,7 @@ IK position error (mm) = 1.608e-13
 #include <iostream>
 #include <vector>
 
-#include "robospace/robokinematic.hpp"
+#include "robospace/robochain.hpp"
 
 namespace rbs = robospace;
 
@@ -260,7 +259,6 @@ g++ -std=c++20 -O2 -I. -I3rd /tmp/api_doc_examples.cpp -o /tmp/api_doc_examples 
 | 现象 | 原因 | 处理 |
 | --- | --- | --- |
 | `static assertion failed: TASK_DIM must be 3 ... or 6` | `RoboChain` 的第一个模板实参不是 3/6 | 改成 3 或 6 |
-| `... undefined reference to ... kinematic_impl::tr<...>` | 只 include 了 `robochain.hpp`，且在链接时用到了算法体 | 在**某个** TU 里 `#include "robospace/robokinematic.hpp"`（或 `robospace.h`） |
 | `no matching function for call to 'tr()'` | 派生类覆写了 `tr(q, j0, j1)`，把无参缓存 getter `tr()` 遮蔽了 | 在派生类里加 `using Base::tr;`（见 §9.2） |
 | `YOU_TRIED_CALLING_A_VECTOR_METHOD_ON_A_MATRIX` | 对矩阵误用 `dot()` 等向量方法 | 用 `A.cwiseProduct(B).sum()` / `A.cwiseAbs().maxCoeff()` 等 |
 
@@ -278,7 +276,7 @@ g++ -std=c++20 -O2 -I. -I3rd /tmp/api_doc_examples.cpp -o /tmp/api_doc_examples 
 | 编译期常量 / `constexpr` 成员 | 小写 `k` 前缀 | `kPi`、`kMaxRotationStep` |
 | 静态 `constexpr` 特征 | 小写下划线 | `task_dim`、`link_num`、`unit`、`topology` |
 | 私有成员 | 尾随下划线 | `links_`、`q_`、`T_`、`qlim_` |
-| 命名空间 | 全小写；业内惯用别名 `rbs` | `robospace`、`robospace::detail`、`robospace::kinematic_impl` |
+| 命名空间 | 全小写；业内惯用别名 `rbs` | 公开接口都在一级命名空间 `robospace`；内部实现层为 `robospace::detail` |
 | 头文件 | `.h`（类型定义）/ `.hpp`（实现） | `robotype.h`、`robochain.hpp` |
 
 ### 3.2 单位与量纲（最重要的全局约定）
@@ -390,8 +388,7 @@ try {
 ```mermaid
 graph TD
     ROBO["robospace.h<br/>聚合头（仅 include，无定义）"]
-    KIN["robokinematic.hpp<br/>算法层：FK / 雅可比 / IK 实现"]
-    CHAIN["robochain.hpp<br/>核心：模型 + 关节状态 + 算法虚接口 + 缓存"]
+    CHAIN["robochain.hpp<br/>核心：模型 + 关节状态 + 算法虚接口 + 缓存<br/>+ 内部 detail 默认算法实现"]
     LINK["robolink.hpp<br/>连杆：RoboLink / StandardDhLink / form_sdh"]
     MATH["robomath.hpp<br/>数学：角度 / 姿态 / 秩 / 伪逆"]
     TYPE["robotype.h<br/>基础类型与别名"]
@@ -399,20 +396,18 @@ graph TD
     DYN["robodynamic.hpp<br/>动力学占位（尚未实现）"]
     EIGEN["3rd/Eigen"]
 
-    ROBO --> KIN
     ROBO --> CHAIN
     ROBO --> LINK
     ROBO --> MATH
     ROBO --> TYPE
     ROBO --> TENSOR
     ROBO --> DYN
-    KIN --> CHAIN
     CHAIN --> LINK
     CHAIN --> MATH
     LINK --> MATH
     MATH --> TYPE
     TENSOR --> TYPE
-    DYN --> KIN
+    DYN --> CHAIN
     TYPE --> EIGEN
     MATH --> EIGEN
 ```
@@ -424,22 +419,20 @@ graph TD
 | `robospace/robotype.h` | `AngleUnit`、`ChainTopo`、`DYNAMIC`、`PoseVec/JointVec/VecX/MatX` | 只用到别名/枚举时；通常由其它头间接带入 |
 | `robospace/robomath.hpp` | 角度换算、欧拉/四元数/齐次互转、`itform`、`rank`、`pinv` | 需要姿态换算或伪逆/判秩 |
 | `robospace/robolink.hpp` | `JointType`、`RoboLink`、`StandardDhLink`、`form_sdh` | 需要单独构造/转换连杆，或做标准 DH 转换 |
-| `robospace/robochain.hpp` | `RoboChain`、`RoboSpace`、虚接口、`kinematic_impl` **声明** | 只需要定义机器人/读写状态，或在派生类中覆写 |
-| `robospace/robokinematic.hpp` | `kinematic_impl::tr/jacob/ik` **定义** + 内部工具 | **任何调用 `tr/fk/jacob/pinvjacob/ik` 的程序** |
+| `robospace/robochain.hpp` | `RoboChain`、`RoboSpace`、虚接口，以及内部 `detail` 的默认算法实现（`tr/jacob/ik` + 工具） | **任何使用模型或调用 `tr/fk/jacob/pinvjacob/ik` 的程序** |
 | `robospace/robotensor.hpp` | `kron`、`vecmat` | 手眼标定/张量展开 |
 | `robospace/robodynamic.hpp` | 规划中的动力学接口（**未实现**） | 仅阅读，当前无可用内容 |
 | `robospace/robospace.h` | 聚合以上全部 | 想要全量能力、不介意编译时间 |
 
 ### 4.3 包含规则（是坑，务必读）
 
-1. **只要运动学**：`#include "robospace/robokinematic.hpp"` 即可（它已包含 `robochain.hpp`、`robomath.hpp`、`robotype.h`）。
+1. **只要运动学**：`#include "robospace/robochain.hpp"` 即可（它已包含 `robolink.hpp`、`robomath.hpp`、
+   `robotype.h`，并含**默认算法实现**）。
 2. **一次全量**：`#include "robospace/robospace.h"`。
-3. **只包含 `robochain.hpp` 的能力边界**：可以**定义/构造机器人、读写关节状态与偏移、查询拓扑与连杆、
-   读取 `dh_terms`/`dh_matrix`、读取变换缓存**——因为这些都是内联在头文件里的具体成员。
-4. **但任何要链接成可执行文件的程序，都必须在某个 TU 里包含 `robokinematic.hpp`**。原因：`RoboChain` 的
-   算法成员（`tr/fk/jacob/pinvjacob/ik`）是虚函数，其转发体会实例化 `kinematic_impl` 模板；**即使你只是
-   构造一个 `RoboChain` 并链接**，编译器也会为该多态类生成虚表，虚表指向这些转发体，从而需要 `kinematic_impl`
-   的定义。只含 `robochain.hpp` 会在**链接期**报未定义引用（不是编译期）。
+3. **`robochain.hpp` 的能力**：可**定义/构造机器人、读写关节状态与偏移、查询拓扑与连杆、读取 `dh_terms`/
+   `dh_matrix`、读取变换缓存，并直接调用 `tr/fk/jacob/pinvjacob/ik`**——模型与默认算法都内联在同一头文件中。
+4. **算法实现位于内部命名空间 `robospace::detail`**，不属于公开 API；要替换算法请覆写 `RoboChain` 的虚接口
+   （见 §9.2）。
 5. `robospace.h` 本身**不含任何定义**，纯聚合。
 
 ---
@@ -737,7 +730,7 @@ class RoboChain;
 ```
 
 `RoboChain` 是库的**核心**：它同时是「机器人定义」+「关节状态容器」+「运动学算法接口」+「变换缓存」。
-算法体本身不在 `robochain.hpp`（那里只有转发），实现在 `robokinematic.hpp`（见 §9）。
+默认算法实现与它同在 `robochain.hpp` 中，位于内部命名空间 `robospace::detail`（见 §9）。
 
 ### 8.1 模板参数与编译期约束
 
@@ -764,8 +757,8 @@ class RoboChain;
 | `kMaxRotationStep` | `static constexpr FP` | `= 0.5`（rad）：IK 每次迭代转动关节的信赖域上限 |
 | `kMaxTranslationStep` | `static constexpr FP` | `= 50`（mm）：IK 每次迭代移动关节的信任域上限 |
 
-> `Scalar`/`task_dim`/`link_num`/`unit`/`kMaxRotationStep`/`kMaxTranslationStep` 会被算法层
-> `kinematic_impl` 使用，**自定义算法也依赖这些名字**。
+> `Scalar`/`task_dim`/`link_num`/`unit`/`kMaxRotationStep`/`kMaxTranslationStep` 会被内部算法层
+> `robospace::detail` 使用，**自定义算法也依赖这些名字**。
 
 ### 8.3 生命周期与查询
 
@@ -1025,10 +1018,10 @@ graph LR
     U --> JC["RoboChain::jacob"]
     U --> IKM["RoboChain::ik 两个重载"]
     FK -->|"check_joints 后"| TR["virtual tr"]
-    TR --> KITR["kinematic_impl::tr"]
-    JC -->|"雅可比数值"| KIJ["kinematic_impl::jacob 解析 MDH"]
+    TR --> KITR["detail::tr"]
+    JC -->|"雅可比数值"| KIJ["detail::jacob 解析 MDH"]
     JC -->|"settr 为真时写缓存"| TR
-    IKM --> KIII["kinematic_impl::ik"]
+    IKM --> KIII["detail::ik"]
     KIII -->|"误差与线搜索"| TR
     KIII -->|"每步雅可比"| JC
     PJV["RoboChain::pinvjacob"] -->|"pinv"| JC
@@ -1043,12 +1036,13 @@ graph LR
 
 ---
 
-## 9. 算法层与可替换设计（`robokinematic.hpp`）
+## 9. 算法实现与可替换设计（内部 `detail`）
 
-### 9.1 `kinematic_impl` 的组成
+### 9.1 `detail` 的组成
 
-命名空间 `robospace::kinematic_impl`。**前 3 个**在 `robochain.hpp` 里**只有声明**（供转发体引用），
-**定义**都在 `robokinematic.hpp`；**后 3 个内部工具**只在 `robokinematic.hpp` 定义。
+命名空间 `robospace::detail`，是 `robochain.hpp` 的**内部实现层**，**不属于公开 API**。`tr/jacob/ik`
+在 `RoboChain` 类之前**只有声明**（供转发体引用），**定义**在文件末尾；**后 3 个内部工具**
+`task_error/clamp_joints/step_to_joint_unit` 同样定义在文件末尾。
 
 | 函数 | 签名（省略 `template<...>`） | 说明 |
 | --- | --- | --- |
@@ -1060,14 +1054,14 @@ graph LR
 | `step_to_joint_unit` | `auto step_to_joint_unit(const ChainT&, const VecT& step) -> VecX<ChainT::link_num, Scalar>` | 把「每 rad」的关节增量换算成链单位（`DEG` 时转动关节乘 `180/π`） |
 
 > 因为 `tr/jacob/ik` 是**自由函数模板**、以链为第一个参数，算法与模型解耦；它们被 `RoboChain` 的虚接口
-> 转发调用（见 §8.10）。
+> 转发调用（见 §8.10）。它们位于内部 `detail` 命名空间，用户代码不应直接调用。
 
 ### 9.2 替换算法的三种方式
 
 **方式 1：派生 `RoboChain` 并覆写虚函数**（推荐，改动最小）
 
 ```cpp
-#include "robospace/robokinematic.hpp"
+#include "robospace/robochain.hpp"
 namespace rbs = robospace;
 
 // arm6Links()（以及 arm / q / rrp / qr）见 §2.4 的公共前置
@@ -1106,17 +1100,17 @@ note: jacob() keeps the analytic MDH model unless it is overridden too
 - 覆写 `tr` 改变 `fk` 与缓存，但**不改变 `jacob`**；要真正换运动学模型，必须同时覆写 `jacob`。
 - 两个 `ik` 重载**互相独立**（一个不会委托另一个），可按需分别覆写。
 
-**方式 2：替换 / 扩展 `kinematic_impl` 的实现**
+**方式 2：替换 / 扩展内部 `detail` 的实现**
 
-把 `robokinematic.hpp` 中 `kinematic_impl::tr/jacob/ik` 的定义换成你自己的（或在其它 TU 里特化），
-保持与 `robochain.hpp` 里的**声明签名一致**。这样所有 `RoboChain` 实例的默认行为都会改变。适合「整体
-换算法、不动模型」的场景。
+把 `robochain.hpp` 中 `robospace::detail::tr/jacob/ik` 的定义换成你自己的（或在其它 TU 里特化），
+保持与类内**声明签名一致**。这样所有 `RoboChain` 实例的默认行为都会改变。适合「整体换算法、不动模型」
+的场景。注意 `detail` 是内部实现层，其签名不保证向后兼容。
 
 **方式 3：完全自行组合**
 
 忽略两者，直接用 `robomath.hpp`（姿态换算、`pinv`、`rank`）与 `robotensor.hpp`（`kron`/`vecmat`）加上
 `RoboChain` 的**公开访问器**（`links()`、`joints()`、`dh_terms()`/`dh_matrix()`、`tr()` 缓存）拼出自己的算法。
-`kinematic_impl` 的工具函数 `task_error/clamp_joints/step_to_joint_unit` 也是可复用的参考实现。
+内部 `detail` 的工具函数 `task_error/clamp_joints/step_to_joint_unit` 也是可复用的参考实现。
 
 ---
 
@@ -1459,10 +1453,10 @@ class RoboClosedChain;
 | `RoboChain::create` / 构造函数 | `std::invalid_argument` | `links.size() != LINK_NUM` | `links size must be equal to LINK_NUM` |
 | `RoboChain::check_init`（被 `tr`/`fk`/`jacob`/`ik`/`joints`/`offsets` 调用） | `std::logic_error` | 未初始化 | `RoboChain: links are not initialized` |
 | `RoboChain::check_joints`（被 `fk`/`jacob`/`joints(q)`/`ik` 调用） | `std::invalid_argument` | 某关节越限 | `q(<i>) is out of range [<lo>, <hi>], got <v>`（`<lo>/<hi>/<v>` 经 `std::to_string` 保留 6 位小数） |
-| `kinematic_impl::tr`（经 `RoboChain::tr`） | `std::invalid_argument` | `j_start < 0 \|\| j_end > LINK_NUM \|\| j_start >= j_end` | `j_start and j_end must be valid indices` |
-| `kinematic_impl::ik` | `std::invalid_argument` | `tol <= 0` | `tol must be positive` |
-| `kinematic_impl::ik` | `std::invalid_argument` | `max_iter <= 0` | `max_iter must be positive` |
-| `kinematic_impl::ik` | `std::runtime_error` | 迭代未收敛 | `Inverse kinematics failed to converge, error norm: <残差>` |
+| `detail::tr`（经 `RoboChain::tr`） | `std::invalid_argument` | `j_start < 0 \|\| j_end > LINK_NUM \|\| j_start >= j_end` | `j_start and j_end must be valid indices` |
+| `detail::ik` | `std::invalid_argument` | `tol <= 0` | `tol must be positive` |
+| `detail::ik` | `std::invalid_argument` | `max_iter <= 0` | `max_iter must be positive` |
+| `detail::ik` | `std::runtime_error` | 迭代未收敛 | `Inverse kinematics failed to converge, error norm: <残差>` |
 | `robomath::detail::euler_order_axes`（经全部欧拉接口） | `std::invalid_argument` | `order` 不在 6 种之内 | `Invalid euler angle order: <order>` |
 
 **异常分层提示**：`std::invalid_argument` 派生自 `std::logic_error`，而 `std::runtime_error` 与
@@ -1613,7 +1607,7 @@ const rbs::MatX<4, 4, double> T_mdh_tool = arm.tr(q) * tool_bias;
 ### 15.7 替换算法
 
 派生并覆写虚函数（§9.2 方式 1）；要点：`using Base::tr;`、覆写 `tr` 会改 `fk` 但**不改 `jacob`**、
-两个 `ik` 重载可独立覆写。整体换算法可用方式 2（替换 `kinematic_impl`），或方式 3（用 `robomath` +
+两个 `ik` 重载可独立覆写。整体换算法可用方式 2（替换内部 `detail` 的实现），或方式 3（用 `robomath` +
 `robotensor` + 模型访问器自行组合）。
 
 ### 15.8 异常处理与健壮调用
@@ -1675,8 +1669,8 @@ try {
 | `RoboChain::ik`（两个重载） | `robochain.hpp` | 逆运动学（阻尼最小二乘） |
 | `RoboChain::dh_terms` / `dh_matrix` | `robochain.hpp` | 高级：单关节的 θ/d 与单段矩阵 |
 | `RoboChain::check_init` / `check_joints` | `robochain.hpp` | 高级：状态/限位校验 |
-| `kinematic_impl::tr/jacob/ik` | `robokinematic.hpp` | 算法层的自由函数模板实现 |
-| `kinematic_impl::task_error/clamp_joints/step_to_joint_unit` | `robokinematic.hpp` | 算法内部工具 |
+| `detail::tr/jacob/ik`（内部） | `robochain.hpp` | 默认算法的自由函数模板实现 |
+| `detail::task_error/clamp_joints/step_to_joint_unit`（内部） | `robochain.hpp` | 算法内部工具 |
 | `kron` | `robotensor.hpp` | Kronecker 积 |
 | `vecmat` | `robotensor.hpp` | $AX=YB$ 约束矩阵（含维数公式） |
 
@@ -1687,8 +1681,7 @@ try {
 | `robospace/robotype.h` | 枚举、`DYNAMIC`、四个别名 |
 | `robospace/robomath.hpp` | 常量、角度/数值工具、欧拉/四元数/齐次互转、`itform`、`rank`、`pinv` |
 | `robospace/robolink.hpp` | `JointType`、`RoboLink`、`StandardDhLink`、`form_sdh` |
-| `robospace/robochain.hpp` | `RoboChain`（核心）、`RoboSpace`、`kinematic_impl` 声明、闭链预留注释 |
-| `robospace/robokinematic.hpp` | `kinematic_impl` 的定义与内部工具 |
+| `robospace/robochain.hpp` | `RoboChain`（核心）、`RoboSpace`、内部 `detail` 默认算法实现、闭链预留注释 |
 | `robospace/robotensor.hpp` | `kron`、`vecmat` |
 | `robospace/robodynamic.hpp` | 动力学占位（未实现） |
 | `robospace/robospace.h` | 聚合 include |

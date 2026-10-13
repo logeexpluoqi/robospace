@@ -1,14 +1,14 @@
 /**
  * Author: luoqi
  * Created Date: 2026-09-25 00:00:00
- * Last Modified: 2026-09-25 00:00:00
+ * Last Modified: 2026-10-13 21:29:56
  * Modified By: luoqi at <**@****>
  * Copyright (c) 2026 <*****>
  * Description: Dynamics and inverse dynamics of MDH robot models.
  *
  *              STATUS: placeholder. No dynamics algorithm is implemented yet; this
  *              header only reserves the location and documents the intended API so
- *              that the kinematic model in robokinematic.hpp stays untouched when
+ *              that the kinematic model in robochain.hpp stays untouched when
  *              dynamics is added.
  *
  *              Planned API (subject to change):
@@ -51,7 +51,7 @@
 
 #include "robotype.h"
 #include "robolink.hpp"
-#include "robokinematic.hpp"
+#include "robochain.hpp"
 #include "robomath.hpp"
 
 namespace robospace {
@@ -59,7 +59,7 @@ namespace robospace {
     /*
      * Reserved namespace for the dynamics layer. The implementation will be added here
      * (see the file header for the planned API) and will depend only on the public
-     * interfaces of robolink.hpp / robokinematic.hpp, so that existing users of the
+     * interfaces of robolink.hpp / robochain.hpp, so that existing users of the
      * kinematic layer are unaffected.
      */
 

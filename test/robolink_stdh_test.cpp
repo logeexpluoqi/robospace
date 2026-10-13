@@ -46,7 +46,7 @@
 #include <string>
 #include <vector>
 
-#include "robospace/robokinematic.hpp"
+#include "robospace/robochain.hpp"
 #include "robospace/robolink.hpp"
 #include "robospace/robomath.hpp"
 

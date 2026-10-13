@@ -2,7 +2,7 @@
  * @file algorithm_swap_test.cpp
  * @brief Incremental replacement / layering tests for the virtual algorithm interfaces
  *        (tr / fk / jacob / pinvjacob / ik). The tests here are intentionally DIFFERENT from
- *        the two virtual dispatch cases in robokinematic_test.cpp: they pin the call COUNTS
+ *        the two virtual dispatch cases in robochain_test.cpp: they pin the call COUNTS
  *        and the cache policy, i.e. which implementation writes the transform cache.
  *
  * Model: Chain7 = RoboChain<6, 7> over the XBot7 links of test_models.h (all limits +-360 deg),
@@ -14,7 +14,7 @@
  * robochain.hpp implements:
  *     fk(q, settr)       : T = tr(q, 0, n)                       (VIRTUAL tr, so an override is honoured)
  *                          if(settr) T_ = T
- *     jacob(q, settr)    : J = kinematic_impl::jacob(*this, q)   (free function, NOT routed through tr)
+ *     jacob(q, settr)    : J = detail::jacob(*this, q)           (free function, NOT routed through tr)
  *                          if(settr) T_ = tr(q, 0, n)            (VIRTUAL tr again)
  *     ik(...)            : error and line search go through the VIRTUAL tr / jacob, and the
  *                          characteristic length reads the cache written by jacob(q, true)
@@ -23,7 +23,7 @@
  *   - fk() follows the override, and so does the transform that jacob(q, true) caches, so the
  *     cache can never hold two contradictory transforms depending on the entry point;
  *   - the Jacobian VALUES still come from the analytic modified DH algorithm, because jacob()
- *     calls the kinematic_impl free function directly.
+ *     calls the internal detail free function directly.
  * Both behaviours are asserted below (TrOverrideDrivesFk...) so the layering is pinned: replacing
  * tr alone changes fk but NOT the Jacobian values, hence not the IK search direction either.
  *
